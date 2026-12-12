@@ -4,7 +4,7 @@ ALDER (Accounting for LLM Derived Energy and Reports) is an OpenCode plugin that
 
 ## Status
 
-Capture works end to end (verified live on OpenCode 2.5.1 with GreenPT `gemma4`). Built: impact parsing, aggregation, JSONL store, `http.response` capture hook, `/co2` command, `co2_report` tool, TUI sidebar, PR summary (`carbon_pr` tool, `/carbon-pr`). Calls without impact data are stored with `source: "missing"` and counted separately. Not built: estimate fallback.
+Capture works end to end (verified live on OpenCode 2.5.1 with GreenPT `gemma4`). Built: impact parsing, aggregation, JSONL store, `http.response` capture hook, `/carbon` command, `carbon_report` tool, TUI sidebar, PR summary (`carbon_pr` tool, `/carbon-pr`). Calls without impact data are stored with `source: "missing"` and counted separately. Not built: estimate fallback.
 
 ## Verified OpenCode facts (v2.5.1, 2026-12-11)
 
@@ -24,14 +24,14 @@ Capture works end to end (verified live on OpenCode 2.5.1 with GreenPT `gemma4`)
 - `src/tui.tsx`, exported as `./tui` in `package.json`; loaded automatically by the one `plugins` entry (no `cli.json` needed, verified live). Needs `/** @jsxImportSource @opentui/solid */`; OpenCode supplies solid-js and OpenTUI at runtime, so nothing is installed locally and the file can't be run under Node tests.
 - Appends to the `sidebar.content` slot: session, today, month and all-time figures (CO2e, energy). The session figure includes sub-agent sessions through `context.data.session.family(sessionID)`.
 - Refresh: a Solid signal bumped by `session.execution.succeeded` and a 5 s timer; `readCallsCached` rereads the JSONL only when mtime or size changes.
-- TUI slash command `/co2 [day|week|month|year]` (keymap command with `slash`), bare form shows the session family's report in an alert dialog. Palette command "GreenPT carbon report" opens a period picker. Both verified live; neither makes a model call.
-- The server `/co2` command was removed: `ctx.session.synthetic` triggers a model turn (an extra billed call, and carbon). Use TUI commands for display. The `co2_report` tool stays (verified live: the model calls it and returns the report).
+- TUI slash command `/carbon [day|week|month|year]` (keymap command with `slash`), bare form shows the session family's report in an alert dialog. Palette command "GreenPT carbon report" opens a period picker. Both verified live; neither makes a model call.
+- The server `/carbon` command was removed: `ctx.session.synthetic` triggers a model turn (an extra billed call, and carbon). Use TUI commands for display. The `carbon_report` tool stays (verified live: the model calls it and returns the report).
 - The TUI `Context` has no `command` or tool runner: a TUI command cannot call a server tool. `/carbon-pr` therefore calls the shared `postBranchReport` (`src/pr/report.ts`) directly, as does the `carbon_pr` tool. Directory comes from `context.location.directory`; the project key from `context.data.project.list()` (`canonical` or `sandboxes`). Verified live: `/carbon-pr --dry-run` and `/carbon-pr` (updates the PR comment in place). Slash commands only receive arguments when `slash.arguments` is true.
 - A tool's `execute` must return `{ content }` (`output` needs a declared output schema; there is no `error` field). Fail by throwing.
 - `ctx.vcs.branch` is an object (`VcsBranch`), not a string: use `git rev-parse` in `ctx.location.directory`.
 - `gh pr view --json` has no `owner`/`name` fields: derive owner/repo from `url`.
-- In the TUI, typing `/co2` then Enter only completes the menu entry; a second Enter runs it.
-- `run "/co2"` from the CLI is sent to the model as plain text, not dispatched as a command.
+- In the TUI, typing `/carbon` then Enter only completes the menu entry; a second Enter runs it.
+- `run "/carbon"` from the CLI is sent to the model as plain text, not dispatched as a command.
 - The TUI reads the JSONL file directly, so it only works when the TUI and server share a filesystem. A remote server would need the data served through an RPC part (`./rpc`) instead.
 - Pure logic is in `src/report/summary.ts` (tested). Keep rendering thin.
 - Live test recipe: temp project with `opencode.json` (plugin path plus GreenPT provider), `opencode run --standalone "Say hi"`, then drive `opencode --standalone -c` through a Python `pty.fork()` at 200x50 and grep the output. Name the script anything but `pty.py`. Delete the project afterwards (it holds the key).
@@ -78,7 +78,7 @@ API key: single file `~/.config/greenpt` (never print or commit it). Base URL `h
 2. Aggregate per session: energy, CO2e, tokens, model, call count.
 3. Totals over time: day, week, month, all-time, by project and by model.
 4. PR summary: footprint of the current branch, posted as a sticky PR comment (`carbon-pr` equivalent).
-5. TUI display: live session figure, a `/co2` report command.
+5. TUI display: live session figure, a `/carbon` report command.
 6. Later: report/card/badge outputs, GUI support.
 
 ## Design decisions
@@ -135,11 +135,11 @@ alder/
     capture/             # hook / fetch interception -> normalized record
     store/               # sqlite schema, migrations, queries
     core/                # normalizeImpact, aggregation, formatting (pure, unit-tested)
-    server.ts            # server plugin entry: wires capture, tools, /co2
+    server.ts            # server plugin entry: wires capture, tools, /carbon
     tui.tsx              # TUI plugin entry: sidebar/footer display
-    report/              # /co2 report, period totals
+    report/              # /carbon report, period totals
     pr/                  # PR summary generation
-  commands/co2.md
+  commands/carbon.md
   test/
 ```
 
@@ -150,7 +150,7 @@ Keep `core/` pure (no I/O) so it is easy to test.
 | claude-carbon | here |
 |---|---|
 | status line with live CO2 | TUI sidebar footer slot (see caveat below) |
-| `/carbon-report` | `/co2` command and a `co2_report` tool |
+| `/carbon-report` | `/carbon` command and a `carbon_report` tool |
 | `/carbon-pr` sticky PR comment | `pr/` script: sum `calls` for the branch since it diverged from base, render markdown, upsert a comment through `gh` using a hidden marker so it updates instead of duplicating |
 | monthly / yearly totals | SQL over `calls` grouped by day/week/month |
 | `carbon-card`, `carbon-badge` | later |
@@ -167,9 +167,9 @@ For the PR summary, claude-carbon's `skills/carbon-pr/SKILL.md` and `scripts/gen
 
 ## Constraints and caveats
 
-- `sidebar_footer` is a single-winner slot. Registering in it replaces OpenCode's built-in footer (path, version, hint). Decide whether to accept that or choose another surface (toast, `/co2` only).
+- `sidebar_footer` is a single-winner slot. Registering in it replaces OpenCode's built-in footer (path, version, hint). Decide whether to accept that or choose another surface (toast, `/carbon` only).
 - TUI plugins are not auto-discovered: they need a `tui.json` entry. Whether a global `~/.config/opencode/tui.json` is honoured is unverified.
-- The sidebar is drawn by the terminal UI. Do not expect it in the desktop GUI. Server-side pieces (capture, `/co2`, tools) should work wherever the server runs.
+- The sidebar is drawn by the terminal UI. Do not expect it in the desktop GUI. Server-side pieces (capture, `/carbon`, tools) should work wherever the server runs.
 - Project scope vs global: capture and store are global by design (one DB), and every record carries `project`, so per-project views are just a filter.
 - Grid intensity: only matters for the estimate fallback. Default to a French figure (~50 gCO2/kWh) there and make it configurable.
 
@@ -177,8 +177,8 @@ For the PR summary, claude-carbon's `skills/carbon-pr/SKILL.md` and `scripts/gen
 
 1. ~~GreenPT impact shape, streaming, interception route, plugin API version~~: verified, see above. The `fetch` wrapper and V1 hook names in earlier notes are obsolete.
 2. Whether `http.response` also fires for providers on WebSocket transport (it does not, per the docs; GreenPT uses HTTP).
-3. ~~`/co2`, palette report, `co2_report`~~: verified live.
-4. `co2_report` tool sums one session only; the TUI uses the session family.
+3. ~~`/carbon`, palette report, `carbon_report`~~: verified live.
+4. `carbon_report` tool sums one session only; the TUI uses the session family.
 5. Whether a plugin may add a tool/command and a TUI slot from the same package, or needs two entries.
 6. GUI support for any of this.
 7. Whether OpenCode already exposes the raw provider response (including extra fields) on a message part or event. If yes, no interception is needed.
@@ -188,9 +188,9 @@ For the PR summary, claude-carbon's `skills/carbon-pr/SKILL.md` and `scripts/gen
 1. Done: fixtures.
 2. Done: `normalizeImpact`, SSE parser, aggregation, tests.
 3. Done: capture via `http.response`.
-4. Done (needs a live check): `/co2` command and `co2_report` tool.
-4b. Sub-agent roll-up: done for the TUI via `session.family`; the `/co2` command still sums one session only.
-4c. Done: `/co2`, palette report and tool verified live. README written.
+4. Done (needs a live check): `/carbon` command and `carbon_report` tool.
+4b. Sub-agent roll-up: done for the TUI via `session.family`; the `/carbon` command still sums one session only.
+4c. Done: `/carbon`, palette report and tool verified live. README written.
 5. Done: TUI sidebar.
 6. PR summary command with sticky comment.
 7. Optional: estimate fallback, card/badge, GUI.

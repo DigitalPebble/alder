@@ -42,11 +42,11 @@ export default Plugin.define({
       mode: "global",
       commands: [
         {
-          id: "alder.co2",
+          id: "alder.carbon",
           title: "GreenPT carbon: this session",
           group: "Carbon",
           palette: true,
-          slash: { name: "co2", arguments: true },
+          slash: { name: "carbon", arguments: true },
           run: async (input?: string) => {
             const arg = (input ?? "").trim()
             const calls = readCallsCached()

@@ -56,10 +56,10 @@ export default Plugin.define({
     ctx.add(
       Command,
       (): Command => ({
-        id: "co2",
+        id: "carbon",
         title: "GreenPT carbon: this session",
         group: "Carbon",
-        slash: { name: "co2", arguments: true },
+        slash: { name: "carbon", arguments: true },
         run: (input) => {
           const arg = (input ?? "").trim()
           const id = ctx.sessions.current()?.id
