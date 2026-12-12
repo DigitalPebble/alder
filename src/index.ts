@@ -1,6 +1,7 @@
 import { Plugin } from "@opencode/plugin"
 import { execSync } from "node:child_process"
 import { extractMissing, extractRecord } from "./core/impact.ts"
+import { formatCo2 } from "./core/aggregate.ts"
 import type { Period } from "./core/aggregate.ts"
 import { periodReport, sessionReport } from "./report/text.ts"
 import { appendCall, readCalls } from "./store/calls.ts"
@@ -84,23 +85,27 @@ export default Plugin.define({
             const { branchFootprint, formatFootprintMarkdown } = await import("./core/branch.ts")
             const fp = branchFootprint(calls, branch, project)
             if (fp.callCount === 0) {
-              return { output: `No GreenPT calls recorded for branch "${branch}"` }
+              return { output: `No model calls recorded for branch "${branch}"` }
             }
             const { getCurrentPR, upsertCarbonComment, getCurrentCommit } = await import("./pr/gh.ts")
-            const commitHash = getCurrentCommit() ?? undefined
+            const commitHash = getCurrentCommit(project) ?? undefined
             const markdown = formatFootprintMarkdown(fp, commitHash)
             if (input?.dryRun) {
               return { output: `Preview for branch "${branch}":\n\n${markdown}` }
             }
-            const pr = getCurrentPR()
+            const pr = getCurrentPR(project)
             if (!pr) {
               return { error: "No open PR found for current branch. Create one first with 'gh pr create'." }
             }
             if (pr.headBranch !== branch) {
               return { error: `PR branch mismatch: PR is "${pr.headBranch}", current branch is "${branch}"` }
             }
-            upsertCarbonComment(pr.number, markdown)
-            return { output: `Posted carbon footprint to PR #${pr.number}: ${fp.co2g.toFixed(2)} g CO₂e` }
+            try {
+              const { action } = upsertCarbonComment(pr.repository, pr.number, markdown)
+              return { output: `${action === "updated" ? "Updated" : "Posted"} carbon footprint on PR #${pr.number}: ${formatCo2(fp.co2g)} CO₂e` }
+            } catch (e: any) {
+              return { error: `Could not post to PR #${pr.number}: ${String(e?.stderr || e?.message || e).trim()}` }
+            }
           },
         })
       }),

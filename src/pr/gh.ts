@@ -1,30 +1,36 @@
-import { execSync } from "node:child_process"
+import { execFileSync } from "node:child_process"
 
 export interface PRInfo {
   number: number
   headBranch: string
   baseBranch: string
+  /** owner/repo */
   repository: string
 }
 
-const MARKER = "<!-- alder-carbon-marker -->"
+export const MARKER = "<!-- alder-carbon-marker -->"
+
+/** Runs a command and returns stdout. Injectable so the comment logic can be tested without gh. */
+export type Run = (cmd: string, args: string[], opts?: { input?: string; cwd?: string }) => string
+
+const defaultRun: Run = (cmd, args, opts) =>
+  execFileSync(cmd, args, { encoding: "utf8", input: opts?.input, cwd: opts?.cwd, stdio: ["pipe", "pipe", "pipe"] })
+
+/** owner/repo from a PR url such as https://github.com/owner/repo/pull/1 */
+export function repoFromUrl(url: string): string | null {
+  const m = /^https?:\/\/[^/]+\/([^/]+\/[^/]+)\/pull\/\d+/.exec(url)
+  return m ? m[1] : null
+}
 
 /**
- * Get current PR info via gh CLI.
+ * Get the PR of the current branch via gh CLI.
  */
-export function getCurrentPR(): PRInfo | null {
+export function getCurrentPR(cwd?: string, run: Run = defaultRun): PRInfo | null {
   try {
-    const prJson = execSync("gh pr view --json number,headRefName,baseRefName,owner,name", {
-      encoding: "utf8",
-      stdio: ["pipe", "pipe", "pipe"],
-    })
-    const pr = JSON.parse(prJson)
-    return {
-      number: pr.number,
-      headBranch: pr.headRefName,
-      baseBranch: pr.baseRefName,
-      repository: `${pr.owner.login}/${pr.name}`,
-    }
+    const pr = JSON.parse(run("gh", ["pr", "view", "--json", "number,headRefName,baseRefName,url"], { cwd }))
+    const repository = repoFromUrl(pr.url)
+    if (!repository) return null
+    return { number: pr.number, headBranch: pr.headRefName, baseBranch: pr.baseRefName, repository }
   } catch {
     return null
   }
@@ -33,49 +39,42 @@ export function getCurrentPR(): PRInfo | null {
 /**
  * Get current git commit hash.
  */
-export function getCurrentCommit(): string | null {
+export function getCurrentCommit(cwd?: string, run: Run = defaultRun): string | null {
   try {
-    return execSync("git rev-parse --short HEAD", { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }).trim()
+    return run("git", ["rev-parse", "--short", "HEAD"], { cwd }).trim()
   } catch {
     return null
   }
 }
 
 /**
- * Find existing carbon comment on PR.
+ * Id of our sticky comment on the PR: the first comment written by the current gh user that carries the marker.
+ * Comments by other users are ignored (they cannot be edited, and anyone can copy the marker).
  */
-export function findCarbonComment(prNumber: number): number | null {
-  try {
-    const commentsJson = execSync(`gh pr view ${prNumber} --json comments`, {
-      encoding: "utf8",
-      stdio: ["pipe", "pipe", "pipe"],
-    })
-    const comments = JSON.parse(commentsJson).comments as Array<{ body: string; databaseId: number }>
-    const existing = comments.find((c) => c.body?.includes(MARKER))
-    return existing?.databaseId ?? null
-  } catch {
-    return null
-  }
+export function findCarbonComment(repository: string, prNumber: number, run: Run = defaultRun): number | null {
+  const login = run("gh", ["api", "user", "--jq", ".login"]).trim()
+  const out = run("gh", [
+    "api",
+    "--paginate",
+    `repos/${repository}/issues/${prNumber}/comments`,
+    "--jq",
+    `.[] | select(.user.login == "${login}" and (.body | contains("${MARKER}"))) | .id`,
+  ])
+  const id = out.split("\n").map((s) => s.trim()).find(Boolean)
+  return id ? Number(id) : null
 }
 
 /**
- * Create or update sticky comment on PR.
+ * Update the sticky comment in place, or create it when there is none.
+ * Throws when gh fails: a failed update must not silently turn into a second comment.
  */
-export function upsertCarbonComment(prNumber: number, markdown: string): void {
+export function upsertCarbonComment(repository: string, prNumber: number, markdown: string, run: Run = defaultRun): { action: "created" | "updated"; id?: number } {
   const body = `${MARKER}\n${markdown}`
-
-  const existingId = findCarbonComment(prNumber)
-  if (existingId) {
-    execSync(`gh api graphql -F id=${existingId} -F body='${escapeShell(body)}' -f query='mutation($id: ID!, $body: String!) { updateIssueComment(input: { id: $id, body: $body }) { issueComment { id } } }'`, {
-      stdio: "inherit",
-    })
-  } else {
-    execSync(`gh pr comment ${prNumber} --body '${escapeShell(body)}'`, {
-      stdio: "inherit",
-    })
+  const existing = findCarbonComment(repository, prNumber, run)
+  if (existing) {
+    run("gh", ["api", "-X", "PATCH", `repos/${repository}/issues/comments/${existing}`, "-F", "body=@-"], { input: body })
+    return { action: "updated", id: existing }
   }
-}
-
-function escapeShell(s: string): string {
-  return s.replace(/'/g, "'\"'\"'")
+  run("gh", ["pr", "comment", String(prNumber), "--repo", repository, "--body-file", "-"], { input: body })
+  return { action: "created" }
 }
