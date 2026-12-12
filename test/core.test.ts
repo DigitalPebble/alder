@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
-import { extractRecord, normalizeImpact, parseSse } from "../src/core/impact.ts"
+import { extractMissing, extractRecord, normalizeImpact, parseSse } from "../src/core/impact.ts"
 import { bucket, byPeriod, sum } from "../src/core/aggregate.ts"
 
 const fx = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8")
@@ -44,6 +44,76 @@ test("body without impact yields nothing", () => {
   assert.equal(extractRecord("data: [DONE]\n\n"), undefined)
 })
 
+test("extractMissing keeps tokens and zero impact for a response without impact", () => {
+  const json = '{"id":"x","model":"m","usage":{"prompt_tokens":10,"completion_tokens":3}}'
+  assert.deepEqual(extractMissing(json), {
+    requestId: "x", model: "m", inputTokens: 10, outputTokens: 3, reasoningTokens: 0, energyWh: 0, co2g: 0, inferenceMs: 0, impactVersion: "",
+  })
+  const sse = 'data: {"id":"y","usage":{"input_tokens":5,"output_tokens":2}}\n\ndata: [DONE]\n\n'
+  assert.equal(extractMissing(sse)?.inputTokens, 5)
+  assert.equal(extractMissing('{"error":"nope"}'), undefined)
+  assert.equal(extractMissing("data: [DONE]\n\n"), undefined)
+})
+
+test("extractMissing understands Anthropic Messages streams, counting cached input", () => {
+  const sse = [
+    'event: message_start',
+    'data: {"message":{"id":"msg_01","model":"claude-sonnet-5-5","role":"assistant","type":"message","usage":{"cache_creation_input_tokens":100,"cache_read_input_tokens":18387,"input_tokens":4,"output_tokens":5}},"type":"message_start"}',
+    '',
+    'event: content_block_delta',
+    'data: {"delta":{"text":"Hi","type":"text_delta"},"index":0,"type":"content_block_delta"}',
+    '',
+    'event: message_delta',
+    'data: {"delta":{"stop_reason":"end_turn"},"type":"message_delta","usage":{"output_tokens":7}}',
+    '',
+    'event: message_stop',
+    'data: {"type":"message_stop"}',
+    '',
+    'data: [DONE]',
+    '',
+  ].join("\n")
+  const r = extractMissing(sse)!
+  assert.equal(r.requestId, "msg_01")
+  assert.equal(r.model, "claude-sonnet-5-5")
+  assert.equal(r.inputTokens, 4 + 18387 + 100)
+  assert.equal(r.outputTokens, 7)
+  assert.equal(r.co2g, 0)
+})
+
+test("extractMissing understands OpenAI Responses streams and shortens long ids", () => {
+  const longId = "A".repeat(400)
+  const sse = [
+    'event: response.created',
+    `data: {"response":{"id":"${longId}","model":"gpt-x","usage":null,"status":"in_progress"},"type":"response.created"}`,
+    '',
+    'event: response.completed',
+    `data: {"response":{"id":"${longId}","model":"gpt-x","status":"completed","usage":{"input_tokens":441,"output_tokens":12,"output_tokens_details":{"reasoning_tokens":3}}},"type":"response.completed"}`,
+    '',
+  ].join("\n")
+  const r = extractMissing(sse)!
+  assert.match(r.requestId, /^h_[0-9a-f]{40}$/)
+  assert.equal(extractMissing(sse)!.requestId, r.requestId)
+  assert.equal(r.inputTokens, 441)
+  assert.equal(r.outputTokens, 12)
+  assert.equal(r.reasoningTokens, 3)
+})
+
+test("extractMissing understands a non-streamed Anthropic message", () => {
+  const json = '{"type":"message","id":"msg_02","model":"m","usage":{"input_tokens":10,"cache_read_input_tokens":5,"output_tokens":2}}'
+  const r = extractMissing(json)!
+  assert.equal(r.inputTokens, 15)
+  assert.equal(r.outputTokens, 2)
+})
+
+test("missing calls are counted but add no CO2e or energy", () => {
+  const base = { requestId: "", ts: 0, inputTokens: 1, outputTokens: 1, reasoningTokens: 0, inferenceMs: 0, impactVersion: "" }
+  const t = sum([
+    { ...base, requestId: "a", energyWh: 1, co2g: 2 },
+    { ...base, requestId: "b", energyWh: 0, co2g: 0, source: "missing" as const },
+  ])
+  assert.deepEqual(t, { calls: 2, inputTokens: 2, outputTokens: 2, energyWh: 1, co2g: 2, missingCalls: 1 })
+})
+
 test("aggregation and buckets", () => {
   const base = { requestId: "", inputTokens: 1, outputTokens: 2, reasoningTokens: 0, inferenceMs: 0, impactVersion: "" }
   const t1 = Date.UTC(2026, 11, 11)
@@ -52,7 +122,7 @@ test("aggregation and buckets", () => {
     { ...base, requestId: "a", ts: t1, energyWh: 1, co2g: 2 },
     { ...base, requestId: "b", ts: t2, energyWh: 3, co2g: 4 },
   ]
-  assert.deepEqual(sum(calls), { calls: 2, inputTokens: 2, outputTokens: 4, energyWh: 4, co2g: 6 })
+  assert.deepEqual(sum(calls), { calls: 2, inputTokens: 2, outputTokens: 4, energyWh: 4, co2g: 6, missingCalls: 0 })
   assert.equal(bucket(t1, "week"), "2026-W50")
   assert.equal(bucket(Date.UTC(2027, 0, 1), "week"), "2026-W53")
   assert.deepEqual([...byPeriod(calls, "day").keys()], ["2026-12-11", "2026-12-12"])

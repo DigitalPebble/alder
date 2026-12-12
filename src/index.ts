@@ -1,6 +1,7 @@
 import { Plugin } from "@opencode/plugin"
-import { extractRecord } from "./core/impact.ts"
-import type { Period } from "./core/aggregate.ts"
+import { extractMissing, extractRecord } from "./core/impact.ts"
+import { getCurrentBranch } from "./pr/gh.ts"
+import { postBranchReport } from "./pr/report.ts"
 import { periodReport, sessionReport } from "./report/text.ts"
 import { appendCall, readCalls } from "./store/calls.ts"
 
@@ -18,16 +19,20 @@ export default Plugin.define({
           void copy
             .text()
             .then((body) => {
-              const record = extractRecord(body)
+              const reported = extractRecord(body)
+              const record = reported ?? extractMissing(body)
               if (!record || !record.requestId) return
+              const project = ctx.location.project.canonical ?? ctx.location.directory
               appendCall({
                 ...record,
                 ts: Date.now(),
                 sessionID: event.sessionID,
-                project: ctx.location.project.canonical ?? ctx.location.directory,
+                project,
                 providerID: event.model?.providerID,
-                model: record.model ?? event.model?.id,
+                model: reported ? (record.model ?? event.model?.id) : (event.model?.id ?? record.model),
                 kind: event.kind,
+                gitBranch: getCurrentBranch(ctx.location.directory) ?? undefined,
+                source: reported ? "reported" : "missing",
               })
             })
             .catch(() => {})
@@ -48,6 +53,28 @@ export default Plugin.define({
               ? periodReport(calls, input.period)
               : sessionReport(calls, context.sessionID)
             return { content }
+          },
+        })
+        editor.add({
+          name: "carbon_pr",
+          description: "Post the carbon footprint of the current git branch as a sticky comment on its GitHub PR (updated in place on re-run). Use dryRun to preview.",
+          input: {
+            type: "object",
+            properties: {
+              dryRun: { type: "boolean", description: "Preview without posting" },
+            },
+            additionalProperties: false,
+          },
+          execute: async (input: any) => {
+            const directory = ctx.location.directory
+            const result = postBranchReport({
+              calls: readCalls(),
+              directory,
+              project: ctx.location.project.canonical ?? directory,
+              dryRun: Boolean(input?.dryRun),
+            })
+            if ("error" in result) throw new Error(result.error)
+            return { content: result.output }
           },
         })
       }),

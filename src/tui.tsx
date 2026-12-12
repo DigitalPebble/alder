@@ -2,6 +2,7 @@
 import { Plugin } from "@opencode/plugin/tui"
 import { createSignal } from "solid-js"
 import { periodReport, sessionReport } from "./report/text.ts"
+import { postBranchReport } from "./pr/report.ts"
 import { sidebarSummary } from "./report/summary.ts"
 import { readCallsCached } from "./store/calls.ts"
 
@@ -77,6 +78,32 @@ export default Plugin.define({
             })
             if (!period) return
             await context.ui.dialog.alert({ title: "GreenPT carbon report", message: periodReport(readCallsCached(), period) })
+          },
+        },
+        {
+          id: "alder.carbon-pr",
+          title: "GreenPT carbon: post PR footprint",
+          group: "Carbon",
+          palette: true,
+          slash: { name: "carbon-pr", arguments: true },
+          run: async (input?: string) => {
+            const dryRun = ["--dry-run", "-n"].includes((input ?? "").trim())
+            const directory: string | undefined = context.location?.directory ?? context.data.location.default()?.directory
+            if (!directory) {
+              await context.ui.dialog.alert({ title: "Alder PR footprint", message: "Cannot tell which directory this session is in." })
+              return
+            }
+            const projects: Array<{ canonical: string; sandboxes?: string[] }> = context.data.project.list() ?? []
+            const project = projects.find((p) => p.canonical === directory || p.sandboxes?.includes(directory))?.canonical ?? directory
+            try {
+              const result = postBranchReport({ calls: readCallsCached(), directory, project, dryRun })
+              await context.ui.dialog.alert({
+                title: "Alder PR footprint",
+                message: "error" in result ? result.error : result.output,
+              })
+            } catch (e: any) {
+              await context.ui.dialog.alert({ title: "Alder PR footprint", message: String(e?.message ?? e) })
+            }
           },
         },
       ],
