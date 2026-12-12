@@ -4,7 +4,7 @@ ALDER (Accounting for LLM Derived Energy and Reports) is an OpenCode plugin that
 
 ## Status
 
-Capture works end to end (verified live on OpenCode 2.5.1 with GreenPT `gemma4`). Built: impact parsing, aggregation, JSONL store, `http.response` capture hook, `/co2` command, `co2_report` tool. TUI sidebar built and verified rendering in a live TUI. Not built: PR summary, estimate fallback.
+Capture works end to end (verified live on OpenCode 2.5.1 with GreenPT `gemma4`). Built: impact parsing, aggregation, JSONL store, `http.response` capture hook, `/co2` command, `co2_report` tool, TUI sidebar, PR summary (`carbon_pr` tool, `/carbon-pr`). Calls without impact data are stored with `source: "missing"` and counted separately. Not built: estimate fallback; the PR comment update path (`upsertCarbonComment` edit branch) is untested and probably broken, so it may post duplicates.
 
 ## Verified OpenCode facts (v2.5.1, 2026-12-11)
 

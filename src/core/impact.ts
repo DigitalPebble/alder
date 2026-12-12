@@ -7,6 +7,8 @@ export type CallRecord = {
   model?: string
   kind?: string
   gitBranch?: string
+  /** Absent on records written before this field existed: treat as "reported". */
+  source?: "reported" | "missing"
   inputTokens: number
   outputTokens: number
   reasoningTokens: number
@@ -74,17 +76,46 @@ export function parseSse(text: string): unknown[] {
   return out
 }
 
-/** Turn a response body (JSON or SSE) into a record, or undefined when it carries no impact. */
-export function extractRecord(body: string): Pick<CallRecord, "requestId" | "model" | "inputTokens" | "outputTokens" | "reasoningTokens" | "energyWh" | "co2g" | "inferenceMs" | "impactVersion"> | undefined {
+type Extracted = Pick<CallRecord, "requestId" | "model" | "inputTokens" | "outputTokens" | "reasoningTokens" | "energyWh" | "co2g" | "inferenceMs" | "impactVersion">
+
+function payloadsOf(body: string): unknown[] {
   const trimmed = body.trimStart()
-  let payloads: unknown[]
   if (trimmed.startsWith("{")) {
     try {
-      payloads = [JSON.parse(trimmed)]
-    } catch {
-      payloads = parseSse(body)
+      return [JSON.parse(trimmed)]
+    } catch {}
+  }
+  return parseSse(body)
+}
+
+/**
+ * For a model response that carries no usable impact: tokens only, zero energy and CO2e.
+ * Returns undefined when the body is not a model response (no id or no usage).
+ */
+export function extractMissing(body: string): Extracted | undefined {
+  for (const payload of payloadsOf(body).reverse()) {
+    if (!payload || typeof payload !== "object") continue
+    const p = payload as Record<string, any>
+    if (!p.id || !p.usage || typeof p.usage !== "object") continue
+    const usage = p.usage
+    return {
+      requestId: String(p.id),
+      model: typeof p.model === "string" ? p.model : undefined,
+      inputTokens: Number(usage.prompt_tokens ?? usage.input_tokens ?? 0),
+      outputTokens: Number(usage.completion_tokens ?? usage.output_tokens ?? 0),
+      reasoningTokens: Number(usage.completion_tokens_details?.reasoning_tokens ?? 0),
+      energyWh: 0,
+      co2g: 0,
+      inferenceMs: 0,
+      impactVersion: "",
     }
-  } else payloads = parseSse(body)
+  }
+  return undefined
+}
+
+/** Turn a response body (JSON or SSE) into a record, or undefined when it carries no impact. */
+export function extractRecord(body: string): Extracted | undefined {
+  const payloads = payloadsOf(body)
 
   for (const payload of payloads.reverse()) {
     if (!payload || typeof payload !== "object") continue

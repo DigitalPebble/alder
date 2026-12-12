@@ -70,8 +70,9 @@ describe("branchFootprint", () => {
     assert.strictEqual(fp.callCount, 2)
     assert.strictEqual(fp.providers.greenpt?.co2g, 2.0)
     assert.strictEqual(fp.providers.greenpt?.calls, 2)
-    assert.strictEqual(fp.models.gemma4?.co2g, 2.0)
-    assert.strictEqual(fp.models.gemma4?.provider, "greenpt")
+    assert.strictEqual(fp.models["greenpt/gemma4"]?.co2g, 2.0)
+    assert.strictEqual(fp.models["greenpt/gemma4"]?.provider, "greenpt")
+    assert.strictEqual(fp.missingCalls, 0)
   })
 
   it("returns zero for empty branch", () => {
@@ -119,5 +120,35 @@ describe("formatFootprintMarkdown", () => {
     assert.ok(md.includes("| Model | Provider |"))
     assert.ok(md.includes("gemma4"))
     assert.ok(md.includes("greenpt"))
+    assert.ok(!md.includes("report no carbon data"))
+  })
+
+  it("shows providers without impact data as n/a and warns", () => {
+    const other: CallRecord = {
+      ...mockCalls[0],
+      requestId: "req-x",
+      providerID: "llmao",
+      model: "gemma4-26b",
+      inputTokens: 400,
+      outputTokens: 100,
+      energyWh: 0,
+      co2g: 0,
+      source: "missing",
+    }
+    const fp = branchFootprint([...mockCalls, other], "feature/test", "alder")
+    assert.strictEqual(fp.co2g, 2.0)
+    assert.strictEqual(fp.callCount, 3)
+    assert.strictEqual(fp.missingCalls, 1)
+    const md = formatFootprintMarkdown(fp)
+    assert.ok(md.includes("| llmao | n/a | 500 | 1 |"))
+    assert.ok(md.includes("| gemma4-26b | llmao | n/a | 500 |"))
+    assert.ok(md.includes("| greenpt | 2.00 g | 3,300 | 2 |"))
+    assert.ok(md.includes("1 of 3 calls came from providers that report no carbon data"))
+  })
+
+  it("keeps the same model name under two providers apart", () => {
+    const twin: CallRecord = { ...mockCalls[0], requestId: "req-y", providerID: "llmao", source: "missing", co2g: 0, energyWh: 0 }
+    const fp = branchFootprint([...mockCalls, twin], "feature/test", "alder")
+    assert.deepStrictEqual(Object.keys(fp.models).sort(), ["greenpt/gemma4", "llmao/gemma4"])
   })
 })

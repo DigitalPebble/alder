@@ -1,6 +1,6 @@
 import { Plugin } from "@opencode/plugin"
 import { execSync } from "node:child_process"
-import { extractRecord } from "./core/impact.ts"
+import { extractMissing, extractRecord } from "./core/impact.ts"
 import type { Period } from "./core/aggregate.ts"
 import { periodReport, sessionReport } from "./report/text.ts"
 import { appendCall, readCalls } from "./store/calls.ts"
@@ -28,7 +28,8 @@ export default Plugin.define({
           void copy
             .text()
             .then((body) => {
-              const record = extractRecord(body)
+              const reported = extractRecord(body)
+              const record = reported ?? extractMissing(body)
               if (!record || !record.requestId) return
               const project = ctx.location.project.canonical ?? ctx.location.directory
               appendCall({
@@ -40,6 +41,7 @@ export default Plugin.define({
                 model: record.model ?? event.model?.id,
                 kind: event.kind,
                 gitBranch: getCurrentBranch(project),
+                source: reported ? "reported" : "missing",
               })
             })
             .catch(() => {})

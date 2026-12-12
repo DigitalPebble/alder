@@ -2,7 +2,7 @@
 
 **A**ccounting for **L**LM **D**erived **E**nergy and **R**eports. An OpenCode plugin that records the energy and CO2e that [GreenPT](https://greenpt.ai) reports for each model call, and shows them in the terminal UI.
 
-The figures are the ones GreenPT returns in the `impact` field of every response. Nothing is estimated from token counts. Calls without an `impact` field are not recorded.
+The figures are the ones GreenPT returns in the `impact` field of every response. Nothing is estimated from token counts. Calls to providers that return no `impact` field are still recorded (provider, model, tokens) but flagged `source: "missing"`: they add no CO2e or energy, and reports show them as "n/a" and say how many calls are not covered.
 
 Tested with OpenCode 2.5.1 (the V2 plugin API) and the `gemma4` model on GreenPT.
 
@@ -77,7 +77,7 @@ GreenPT reports energy in watt-milliseconds and emissions in micrograms CO2e. Th
 
 ## Limits
 
-- Only GreenPT figures are captured. Other providers show as zero.
+- Only GreenPT figures are captured. Calls to other providers are counted and shown as unmetered (`n/a`), with no CO2e. Totals therefore understate the footprint of a mixed session.
 - Title generation is a separate model call and is counted in the totals (`kind: "title"` in the data file).
 - The TUI reads the data file directly, so the TUI and the OpenCode server must share a filesystem. A remote server is not supported yet.
 - The sidebar is a TUI feature. Whether anything shows in the desktop app is untested.

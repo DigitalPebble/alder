@@ -23,4 +23,26 @@ test("http.response hook records impact without consuming the body", async () =>
   const rows = readFileSync(join(process.env.ALDER_DIR!, "calls.jsonl"), "utf8").trim().split("\n")
   assert.equal(rows.length, 1)
   assert.equal(JSON.parse(rows[0]).sessionID, "ses_1")
+  assert.equal(JSON.parse(rows[0]).source, "reported")
+})
+
+test("http.response hook records a response without impact as missing", async () => {
+  process.env.ALDER_DIR = mkdtempSync(join(tmpdir(), "co2-"))
+  const hooks: Record<string, (e: any) => void> = {}
+  const ctx = {
+    location: { directory: "/p", project: { canonical: "/p" } },
+    session: { hook: async (n: string, cb: any) => ((hooks[n] = cb), { dispose: async () => {} }), synthetic: async () => {} },
+    tool: { transform: async () => ({ dispose: async () => {} }) },
+  }
+  const mod = (await import("../src/index.ts").catch((e) => e)) as any
+  if (mod instanceof Error) return console.log("skip: @opencode/plugin not installed locally")
+  await mod.default.setup(ctx)
+  const body = JSON.stringify({ id: "chatcmpl-1", model: "other", usage: { prompt_tokens: 7, completion_tokens: 2 } })
+  hooks["http.response"]({ sessionID: "ses_2", kind: "primary", model: { providerID: "llmao", id: "other" }, response: new Response(body, { status: 200 }) })
+  await new Promise((r) => setTimeout(r, 50))
+  const row = JSON.parse(readFileSync(join(process.env.ALDER_DIR!, "calls.jsonl"), "utf8").trim())
+  assert.equal(row.source, "missing")
+  assert.equal(row.providerID, "llmao")
+  assert.equal(row.inputTokens, 7)
+  assert.equal(row.co2g, 0)
 })
