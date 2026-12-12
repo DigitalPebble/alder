@@ -14,6 +14,16 @@ export default Plugin.define({
   async setup(ctx) {
     const rpc = await ctx.rpc.register(Alder, {
       summary: async (input: any) => sidebarSummary(readCalls(), input.sessionIDs ?? []),
+      carbonPr: async (input: any) => {
+        const directory = input?.directory ?? ctx.location.directory
+        const result = postBranchReport({
+          calls: readCalls(),
+          directory,
+          project: ctx.location.project.canonical ?? ctx.location.directory,
+          dryRun: Boolean(input?.dryRun),
+        })
+        return { text: "error" in result ? result.error : result.output }
+      },
       report: async (input: any) => ({
         text: input?.period
           ? periodReport(readCalls(), input.period)

@@ -42,6 +42,19 @@ export const Alder = Rpc.define({
         additionalProperties: false,
       },
     },
+    carbonPr: {
+      input: {
+        type: "object",
+        properties: { directory: text, dryRun: { type: "boolean" } },
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { text },
+        required: ["text"],
+        additionalProperties: false,
+      },
+    },
   },
   events: {
     updated: { schema: empty },

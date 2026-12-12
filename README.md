@@ -10,7 +10,7 @@ Tested with OpenCode 2.5.1 (the V2 plugin API) and the `gemma4` model on GreenPT
 
 - **Capture.** Every model response that carries a GreenPT `impact` object is stored: energy (Wh), emissions (g CO2e), tokens, model, session, project, git branch and call kind (`primary`, `title`, ...).
 - **Sidebar.** A "GreenPT footprint" block in the session sidebar with session, today, month and all-time totals. The session total includes sub-agent sessions.
-- **Desktop pill** (experimental). In OpenCode Desktop, a pill above the composer shows the session footprint. Click it for today, month and all-time totals. It updates after each model call.
+- **Desktop pill** (experimental). In OpenCode Desktop, a pill above the composer shows the session footprint. Click it for today, month and all-time totals. It updates after each model call. The desktop prompt also has `/co2`, `/carbon-pr` and the palette entries "GreenPT carbon report" and "GreenPT carbon: post PR footprint", which open their output in a dialog.
 - **`/co2`** in the TUI prompt. Opens a dialog with the current session's footprint. `/co2 day`, `/co2 week`, `/co2 month` and `/co2 year` show totals per period instead. It does not call the model.
 - **Command palette** entry "GreenPT carbon report", with a period picker.
 - **`co2_report` tool** that the model can call, for example when you ask "what is this session's footprint?". Optional argument `period`: `day`, `week`, `month` or `year`.
