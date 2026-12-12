@@ -61,7 +61,7 @@ export default Plugin.define({
       }),
       ctx.tool.transform((editor) => {
         editor.add({
-          name: "co2_report",
+          name: "carbon_report",
           description: "Report the GreenPT-measured carbon footprint of this session or over a period",
           input: {
             type: "object",
