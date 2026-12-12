@@ -2,6 +2,8 @@ import { Plugin } from "@opencode/plugin"
 import { extractMissing, extractRecord } from "./core/impact.ts"
 import { getCurrentBranch } from "./pr/gh.ts"
 import { postBranchReport } from "./pr/report.ts"
+import { Alder } from "./rpc.ts"
+import { sidebarSummary } from "./report/summary.ts"
 import { periodReport, sessionReport } from "./report/text.ts"
 import { appendCall, readCalls } from "./store/calls.ts"
 
@@ -10,6 +12,24 @@ const PERIODS = ["day", "week", "month", "year"]
 export default Plugin.define({
   id: "alder",
   async setup(ctx) {
+    const rpc = await ctx.rpc.register(Alder, {
+      summary: async (input: any) => sidebarSummary(readCalls(), input.sessionIDs ?? []),
+      carbonPr: async (input: any) => {
+        const directory = input?.directory ?? ctx.location.directory
+        const result = postBranchReport({
+          calls: readCalls(),
+          directory,
+          project: ctx.location.project.canonical ?? ctx.location.directory,
+          dryRun: Boolean(input?.dryRun),
+        })
+        return { text: "error" in result ? result.error : result.output }
+      },
+      report: async (input: any) => ({
+        text: input?.period
+          ? periodReport(readCalls(), input.period)
+          : sessionReport(readCalls(), input?.sessionIDs ?? []),
+      }),
+    })
     const registrations = await Promise.all([
       ctx.session.hook("http.response", (event: any) => {
         try {
@@ -34,6 +54,7 @@ export default Plugin.define({
                 gitBranch: getCurrentBranch(ctx.location.directory) ?? undefined,
                 source: reported ? "reported" : "missing",
               })
+              rpc.events.emit("updated", {}).catch(() => {})
             })
             .catch(() => {})
         } catch {}
@@ -81,6 +102,7 @@ export default Plugin.define({
     ])
     return () => {
       for (const r of registrations) void r.dispose()
+      void rpc.dispose()
     }
   },
 })

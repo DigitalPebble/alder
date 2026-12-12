@@ -36,6 +36,13 @@ Capture works end to end (verified live on OpenCode 2.5.1 with GreenPT `gemma4`)
 - Pure logic is in `src/report/summary.ts` (tested). Keep rendering thin.
 - Live test recipe: temp project with `opencode.json` (plugin path plus GreenPT provider), `opencode run --standalone "Say hi"`, then drive `opencode --standalone -c` through a Python `pty.fork()` at 200x50 and grep the output. Name the script anything but `pty.py`. Delete the project afterwards (it holds the key).
 
+## GUI part (built, not yet seen in the desktop app)
+
+- `src/gui.tsx` is the `./gui-experimental` export, built by `bun run build` (`vite.config.ts`, `gui()` preset from `@opencode/plugin/gui/vite`) into `dist/gui-experimental.cjs` (gitignored, must be rebuilt before the desktop app sees changes). Desktop reads only the global `opencode.json(c)`. Docs: https://opencode.ai/docs/build/plugins/gui
+- A window has no filesystem, so data comes from the server part through RPC: `src/rpc.ts` (`Alder`, methods `summary` and `report`, event `updated`), registered in `src/index.ts` with `ctx.rpc.register`; `updated` is emitted after each recorded call.
+- RPC is location-scoped: a call without `{ location: { directory } }` fails with `rpc.unavailable`. The GUI passes `session.directory`. Verified with `opencode serve` and `@opencode/client` (the server wants basic auth with the printed password).
+- Display is a `ComposerPill` (session figure, rows for today, month, all time), refreshed by the `updated` event and a 10 s timer. Not yet seen in the real desktop app; no sub-agent roll-up (the GUI has no `session.family`).
+
 ## Implementation notes
 
 - Store is JSONL (`~/.local/share/alder/calls.jsonl`, override with `ALDER_DIR`), not SQLite: no dependency, runs under Node and Bun, easy to inspect. Reads dedupe by `requestId` (last write wins). Move to SQLite only if reads get slow.
