@@ -11,6 +11,7 @@ test("http.response hook records impact without consuming the body", async () =>
     location: { directory: "/p", project: { canonical: "/p" } },
     session: { hook: async (n: string, cb: any) => ((hooks[n] = cb), { dispose: async () => {} }), synthetic: async () => {} },
     tool: { transform: async () => ({ dispose: async () => {} }) },
+    rpc: { register: async () => ({ dispose: async () => {}, events: { emit: async () => {} } }) },
   }
   const mod = (await import("../src/index.ts").catch((e) => e)) as any
   if (mod instanceof Error) return console.log("skip: @opencode/plugin not installed locally")
@@ -33,6 +34,7 @@ test("http.response hook records a response without impact as missing", async ()
     location: { directory: "/p", project: { canonical: "/p" } },
     session: { hook: async (n: string, cb: any) => ((hooks[n] = cb), { dispose: async () => {} }), synthetic: async () => {} },
     tool: { transform: async () => ({ dispose: async () => {} }) },
+    rpc: { register: async () => ({ dispose: async () => {}, events: { emit: async () => {} } }) },
   }
   const mod = (await import("../src/index.ts").catch((e) => e)) as any
   if (mod instanceof Error) return console.log("skip: @opencode/plugin not installed locally")

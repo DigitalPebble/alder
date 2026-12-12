@@ -10,6 +10,7 @@ Tested with OpenCode 2.5.1 (the V2 plugin API) and the `gemma4` model on GreenPT
 
 - **Capture.** Every model response that carries a GreenPT `impact` object is stored: energy (Wh), emissions (g CO2e), tokens, model, session, project, git branch and call kind (`primary`, `title`, ...).
 - **Sidebar.** A "GreenPT footprint" block in the session sidebar with session, today, month and all-time totals. The session total includes sub-agent sessions.
+- **Desktop pill** (experimental). In OpenCode Desktop, a pill above the composer shows the session footprint. Click it for today, month and all-time totals. It updates after each model call.
 - **`/co2`** in the TUI prompt. Opens a dialog with the current session's footprint. `/co2 day`, `/co2 week`, `/co2 month` and `/co2 year` show totals per period instead. It does not call the model.
 - **Command palette** entry "GreenPT carbon report", with a period picker.
 - **`co2_report` tool** that the model can call, for example when you ask "what is this session's footprint?". Optional argument `period`: `day`, `week`, `month` or `year`.
@@ -32,9 +33,10 @@ Requirements: OpenCode 2.x, Bun 1.x, a GreenPT API key.
    git clone <this repository> ~/tools/alder
    cd ~/tools/alder
    bun install
+   bun run build   # only needed for the desktop app
    ```
 
-2. Add the plugin to your global config, `~/.config/opencode/opencode.json`. Use the absolute path of the directory (not a single file). One entry loads both the server and the TUI parts:
+2. Add the plugin to your global config, `~/.config/opencode/opencode.json`. Use the absolute path of the directory (not a single file). One entry loads the server, TUI and desktop parts (the desktop app only reads the global config):
 
     ```jsonc
     {
@@ -80,7 +82,7 @@ GreenPT reports energy in watt-milliseconds and emissions in micrograms CO2e. Th
 - Only GreenPT figures are captured. Calls to other providers are counted and shown as unmetered (`n/a`), with no CO2e. Totals therefore understate the footprint of a mixed session.
 - Title generation is a separate model call and is counted in the totals (`kind: "title"` in the data file).
 - The TUI reads the data file directly, so the TUI and the OpenCode server must share a filesystem. A remote server is not supported yet.
-- The sidebar is a TUI feature. Whether anything shows in the desktop app is untested.
+- The sidebar is a TUI feature. The desktop app gets a composer pill instead, through the experimental GUI plugin API (`dist/gui-experimental.cjs`, rebuilt with `bun run build`). It is untested in the desktop app so far. Its session figure does not include sub-agent sessions yet.
 - Per-call figures vary with inference time, so identical prompts give different numbers.
 - PR footprint (`/carbon-pr`) requires the GitHub CLI (`gh`) and an open PR for the current branch.
 
