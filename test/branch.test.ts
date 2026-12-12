@@ -61,7 +61,6 @@ describe("branchFootprint", () => {
   it("sums calls for a specific branch", () => {
     const fp = branchFootprint(mockCalls, "feature/test", "alder")
     assert.strictEqual(fp.branch, "feature/test")
-    assert.strictEqual(fp.project, "alder")
     assert.strictEqual(fp.co2g, 2.0)
     assert.strictEqual(fp.energyWh, 0.03)
     assert.strictEqual(fp.inputTokens, 3000)
@@ -111,6 +110,16 @@ describe("formatFootprintMarkdown", () => {
     const largeFp: any = { ...branchFootprint(mockCalls, "feature/test", "alder"), co2g: 1500 }
     const md = formatFootprintMarkdown(largeFp)
     assert.ok(md.includes("1.50 kg"))
+  })
+
+  it("never includes the project path", () => {
+    const secret = "/home/someone/clients/secret-project"
+    const calls = mockCalls.map((c) => ({ ...c, project: secret }))
+    const md = formatFootprintMarkdown(branchFootprint(calls, "feature/test", secret), "abc1234")
+    assert.ok(!md.includes(secret))
+    assert.ok(!md.includes("secret-project"))
+    assert.ok(!md.includes("Project"))
+    assert.strictEqual(md.split("\n").filter((l) => l.startsWith("**")).length, 2)
   })
 
   it("includes By Model section with provider", () => {

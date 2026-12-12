@@ -3,7 +3,6 @@ import type { CallRecord } from "./impact.ts"
 
 export interface BranchFootprint {
   branch: string
-  project: string
   /** Reported calls only. Calls with no impact data are counted in `missingCalls`. */
   co2g: number
   energyWh: number
@@ -17,7 +16,8 @@ export interface BranchFootprint {
 }
 
 /**
- * Sum all calls for a given branch in a project.
+ * Sum all calls for a given branch in a project. The project path only filters; it is never part of the result,
+ * so it cannot leak into the PR comment.
  */
 export function branchFootprint(calls: CallRecord[], branch: string, project: string): BranchFootprint {
   const branchCalls = calls.filter((c) => c.gitBranch === branch && c.project === project)
@@ -35,7 +35,6 @@ export function branchFootprint(calls: CallRecord[], branch: string, project: st
 
   return {
     branch,
-    project,
     co2g: total.co2g,
     energyWh: total.energyWh,
     inputTokens: total.inputTokens,
@@ -65,7 +64,6 @@ export function formatFootprintMarkdown(fp: BranchFootprint, commitHash?: string
     `## Alder Carbon Report`,
     ``,
     `**Branch:** \`${fp.branch}\`${commitHash ? `  \n**Commit:** \`${commitHash}\`` : ""}`,
-    `**Project:** \`${fp.project}\``,
     ``,
     `| Metric | Value |`,
     `|--------|-------|`,

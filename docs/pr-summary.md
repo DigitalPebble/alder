@@ -53,7 +53,9 @@ export interface CallRecord {
 }
 ```
 
-Capture via `ctx.vcs.branch` (OpenCode plugin API).
+Capture via `git rev-parse` in the session's working directory (`ctx.vcs.branch` is an object, not a string).
+
+The report deliberately omits the project path (it can reveal client or directory names). Only the branch, commit, models and providers appear.
 
 ## GitHub Comment Format
 
@@ -62,7 +64,6 @@ Capture via `ctx.vcs.branch` (OpenCode plugin API).
 ## Alder Carbon Report
 
 **Branch:** `feature/xyz`  
-**Project:** `alder`  
 **Commit:** `abc1234`
 
 | Metric | Value |
