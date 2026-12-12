@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto"
+
 export type CallRecord = {
   requestId: string
   ts: number
@@ -88,29 +90,82 @@ function payloadsOf(body: string): unknown[] {
   return parseSse(body)
 }
 
+const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0)
+
+/** Some providers return a very long opaque id: keep the store readable and the key stable. */
+function shortId(id: string): string {
+  return id.length <= 80 ? id : `h_${createHash("sha1").update(id).digest("hex")}`
+}
+
 /**
  * For a model response that carries no usable impact: tokens only, zero energy and CO2e.
- * Returns undefined when the body is not a model response (no id or no usage).
+ * Understands OpenAI chat completions, OpenAI Responses and Anthropic Messages, as JSON or SSE.
+ * Input tokens include cached input (Anthropic reports it separately). Returns undefined when the
+ * body is not a model response (no id, or no usage).
  */
 export function extractMissing(body: string): Extracted | undefined {
-  for (const payload of payloadsOf(body).reverse()) {
+  let id = ""
+  let model: string | undefined
+  let input = 0
+  let output = 0
+  let reasoning = 0
+  let found = false
+
+  const anthropicInput = (u: Record<string, any>) => num(u.input_tokens) + num(u.cache_read_input_tokens) + num(u.cache_creation_input_tokens)
+
+  for (const payload of payloadsOf(body)) {
     if (!payload || typeof payload !== "object") continue
     const p = payload as Record<string, any>
-    if (!p.id || !p.usage || typeof p.usage !== "object") continue
-    const usage = p.usage
-    return {
-      requestId: String(p.id),
-      model: typeof p.model === "string" ? p.model : undefined,
-      inputTokens: Number(usage.prompt_tokens ?? usage.input_tokens ?? 0),
-      outputTokens: Number(usage.completion_tokens ?? usage.output_tokens ?? 0),
-      reasoningTokens: Number(usage.completion_tokens_details?.reasoning_tokens ?? 0),
-      energyWh: 0,
-      co2g: 0,
-      inferenceMs: 0,
-      impactVersion: "",
+
+    const message = p.type === "message_start" ? p.message : p.type === "message" ? p : undefined
+    if (message?.id && message.usage && typeof message.usage === "object") {
+      id = String(message.id)
+      model = typeof message.model === "string" ? message.model : model
+      input = anthropicInput(message.usage)
+      output = num(message.usage.output_tokens)
+      found = true
+      continue
+    }
+
+    if (p.type === "message_delta" && p.usage && typeof p.usage === "object") {
+      if (typeof p.usage.output_tokens === "number") output = p.usage.output_tokens
+      if (p.usage.input_tokens != null) input = anthropicInput(p.usage)
+      continue
+    }
+
+    const r = p.response
+    if (r?.id && r.usage && typeof r.usage === "object") {
+      id = String(r.id)
+      model = typeof r.model === "string" ? r.model : model
+      input = num(r.usage.input_tokens)
+      output = num(r.usage.output_tokens)
+      reasoning = num(r.usage.output_tokens_details?.reasoning_tokens)
+      found = true
+      continue
+    }
+
+    if (p.id && p.usage && typeof p.usage === "object") {
+      id = String(p.id)
+      model = typeof p.model === "string" ? p.model : model
+      input = num(p.usage.prompt_tokens ?? p.usage.input_tokens)
+      output = num(p.usage.completion_tokens ?? p.usage.output_tokens)
+      reasoning = num(p.usage.completion_tokens_details?.reasoning_tokens)
+      found = true
     }
   }
-  return undefined
+
+  if (!found || !id) return undefined
+  return {
+    requestId: shortId(id),
+    model,
+    inputTokens: input,
+    outputTokens: output,
+    reasoningTokens: reasoning,
+    energyWh: 0,
+    co2g: 0,
+    inferenceMs: 0,
+    impactVersion: "",
+  }
 }
 
 /** Turn a response body (JSON or SSE) into a record, or undefined when it carries no impact. */

@@ -55,6 +55,56 @@ test("extractMissing keeps tokens and zero impact for a response without impact"
   assert.equal(extractMissing("data: [DONE]\n\n"), undefined)
 })
 
+test("extractMissing understands Anthropic Messages streams, counting cached input", () => {
+  const sse = [
+    'event: message_start',
+    'data: {"message":{"id":"msg_01","model":"claude-sonnet-5-5","role":"assistant","type":"message","usage":{"cache_creation_input_tokens":100,"cache_read_input_tokens":18387,"input_tokens":4,"output_tokens":5}},"type":"message_start"}',
+    '',
+    'event: content_block_delta',
+    'data: {"delta":{"text":"Hi","type":"text_delta"},"index":0,"type":"content_block_delta"}',
+    '',
+    'event: message_delta',
+    'data: {"delta":{"stop_reason":"end_turn"},"type":"message_delta","usage":{"output_tokens":7}}',
+    '',
+    'event: message_stop',
+    'data: {"type":"message_stop"}',
+    '',
+    'data: [DONE]',
+    '',
+  ].join("\n")
+  const r = extractMissing(sse)!
+  assert.equal(r.requestId, "msg_01")
+  assert.equal(r.model, "claude-sonnet-5-5")
+  assert.equal(r.inputTokens, 4 + 18387 + 100)
+  assert.equal(r.outputTokens, 7)
+  assert.equal(r.co2g, 0)
+})
+
+test("extractMissing understands OpenAI Responses streams and shortens long ids", () => {
+  const longId = "A".repeat(400)
+  const sse = [
+    'event: response.created',
+    `data: {"response":{"id":"${longId}","model":"gpt-x","usage":null,"status":"in_progress"},"type":"response.created"}`,
+    '',
+    'event: response.completed',
+    `data: {"response":{"id":"${longId}","model":"gpt-x","status":"completed","usage":{"input_tokens":441,"output_tokens":12,"output_tokens_details":{"reasoning_tokens":3}}},"type":"response.completed"}`,
+    '',
+  ].join("\n")
+  const r = extractMissing(sse)!
+  assert.match(r.requestId, /^h_[0-9a-f]{40}$/)
+  assert.equal(extractMissing(sse)!.requestId, r.requestId)
+  assert.equal(r.inputTokens, 441)
+  assert.equal(r.outputTokens, 12)
+  assert.equal(r.reasoningTokens, 3)
+})
+
+test("extractMissing understands a non-streamed Anthropic message", () => {
+  const json = '{"type":"message","id":"msg_02","model":"m","usage":{"input_tokens":10,"cache_read_input_tokens":5,"output_tokens":2}}'
+  const r = extractMissing(json)!
+  assert.equal(r.inputTokens, 15)
+  assert.equal(r.outputTokens, 2)
+})
+
 test("missing calls are counted but add no CO2e or energy", () => {
   const base = { requestId: "", ts: 0, inputTokens: 1, outputTokens: 1, reasoningTokens: 0, inferenceMs: 0, impactVersion: "" }
   const t = sum([

@@ -29,7 +29,7 @@ export default Plugin.define({
                 sessionID: event.sessionID,
                 project,
                 providerID: event.model?.providerID,
-                model: record.model ?? event.model?.id,
+                model: reported ? (record.model ?? event.model?.id) : (event.model?.id ?? record.model),
                 kind: event.kind,
                 gitBranch: getCurrentBranch(ctx.location.directory) ?? undefined,
                 source: reported ? "reported" : "missing",
