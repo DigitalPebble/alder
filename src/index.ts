@@ -5,9 +5,10 @@ import type { Period } from "./core/aggregate.ts"
 import { periodReport, sessionReport } from "./report/text.ts"
 import { appendCall, readCalls } from "./store/calls.ts"
 
-function getCurrentBranch(): string | undefined {
+function getCurrentBranch(dir?: string): string | undefined {
   try {
-    return execSync("git rev-parse --abbrev-ref HEAD", { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }).trim()
+    const opts = dir ? { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], cwd: dir } as const : { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] } as const
+    return execSync("git rev-parse --abbrev-ref HEAD", opts).trim()
   } catch {
     return undefined
   }
@@ -29,15 +30,16 @@ export default Plugin.define({
             .then((body) => {
               const record = extractRecord(body)
               if (!record || !record.requestId) return
+              const project = ctx.location.project.canonical ?? ctx.location.directory
               appendCall({
                 ...record,
                 ts: Date.now(),
                 sessionID: event.sessionID,
-                project: ctx.location.project.canonical ?? ctx.location.directory,
+                project,
                 providerID: event.model?.providerID,
                 model: record.model ?? event.model?.id,
                 kind: event.kind,
-                gitBranch: getCurrentBranch(),
+                gitBranch: getCurrentBranch(project),
               })
             })
             .catch(() => {})
@@ -72,8 +74,8 @@ export default Plugin.define({
           },
           execute: async (input: any) => {
             const calls = readCalls()
-            const branch = getCurrentBranch()
             const project = ctx.location.project.canonical ?? ctx.location.directory
+            const branch = getCurrentBranch(project)
             if (!branch) {
               return { error: "Not in a git repository or no branch detected" }
             }
