@@ -59,7 +59,7 @@ Capture via `ctx.vcs.branch` (OpenCode plugin API).
 
 ```markdown
 <!-- alder-carbon-marker -->
-## GreenPT Carbon Report
+## Alder Carbon Report
 
 **Branch:** `feature/xyz`  
 **Project:** `alder`  
@@ -79,14 +79,20 @@ Capture via `ctx.vcs.branch` (OpenCode plugin API).
 | Input | 45,678 |
 | Output | 1,234 |
 
+### By Provider
+
+| Provider | CO₂e | Tokens | Calls |
+|----------|------|--------|-------|
+| greenpt | 12.34 g | 46,912 | 12 |
+
 ### By Model
 
-| Model | CO₂e | Tokens |
-|-------|------|--------|
-| qwen3.5-397b-a17b | 12.34 g | 46,912 |
+| Model | Provider | CO₂e | Tokens |
+|-------|----------|------|--------|
+| qwen3.5-397b-a17b | greenpt | 12.34 g | 46,912 |
 
 ---
-*Measured by [ALDER](https://github.com/DigitalPebble/alder) using GreenPT provider data*
+*Measured by [ALDER](https://github.com/DigitalPebble/alder) using provider-reported data*
 ```
 
 ## Implementation

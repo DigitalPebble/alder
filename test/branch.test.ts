@@ -68,12 +68,17 @@ describe("branchFootprint", () => {
     assert.strictEqual(fp.outputTokens, 300)
     assert.strictEqual(fp.sessionCount, 1)
     assert.strictEqual(fp.callCount, 2)
+    assert.strictEqual(fp.providers.greenpt?.co2g, 2.0)
+    assert.strictEqual(fp.providers.greenpt?.calls, 2)
+    assert.strictEqual(fp.models.gemma4?.co2g, 2.0)
+    assert.strictEqual(fp.models.gemma4?.provider, "greenpt")
   })
 
   it("returns zero for empty branch", () => {
     const fp = branchFootprint(mockCalls, "nonexistent", "alder")
     assert.strictEqual(fp.co2g, 0)
     assert.strictEqual(fp.callCount, 0)
+    assert.strictEqual(Object.keys(fp.providers).length, 0)
   })
 
   it("filters by project", () => {
@@ -86,10 +91,12 @@ describe("formatFootprintMarkdown", () => {
   it("formats small CO2 in grams", () => {
     const fp = branchFootprint(mockCalls, "feature/test", "alder")
     const md = formatFootprintMarkdown(fp)
+    assert.ok(md.includes("## Alder Carbon Report"))
     assert.ok(md.includes("2.00 g"))
     assert.ok(md.includes("feature/test"))
     assert.ok(md.includes("alder"))
     assert.ok(md.includes("| CO₂e |"))
+    assert.ok(md.includes("### By Provider"))
     assert.ok(md.includes("github.com/DigitalPebble/alder"))
   })
 
@@ -103,5 +110,14 @@ describe("formatFootprintMarkdown", () => {
     const largeFp: any = { ...branchFootprint(mockCalls, "feature/test", "alder"), co2g: 1500 }
     const md = formatFootprintMarkdown(largeFp)
     assert.ok(md.includes("1.50 kg"))
+  })
+
+  it("includes By Model section with provider", () => {
+    const fp = branchFootprint(mockCalls, "feature/test", "alder")
+    const md = formatFootprintMarkdown(fp)
+    assert.ok(md.includes("### By Model"))
+    assert.ok(md.includes("| Model | Provider |"))
+    assert.ok(md.includes("gemma4"))
+    assert.ok(md.includes("greenpt"))
   })
 })

@@ -9,7 +9,8 @@ export interface BranchFootprint {
   outputTokens: number
   sessionCount: number
   callCount: number
-  models: Record<string, { co2g: number; tokens: number }>
+  providers: Record<string, { co2g: number; tokens: number; calls: number }>
+  models: Record<string, { co2g: number; tokens: number; provider: string }>
 }
 
 /**
@@ -18,13 +19,23 @@ export interface BranchFootprint {
 export function branchFootprint(calls: CallRecord[], branch: string, project: string): BranchFootprint {
   const branchCalls = calls.filter((c) => c.gitBranch === branch && c.project === project)
 
+  const providers = branchCalls.reduce((acc, c) => {
+    const p = acc[c.providerID ?? "unknown"] ?? { co2g: 0, tokens: 0, calls: 0 }
+    p.co2g += c.co2g
+    p.tokens += c.inputTokens + c.outputTokens
+    p.calls += 1
+    acc[c.providerID ?? "unknown"] = p
+    return acc
+  }, {} as Record<string, { co2g: number; tokens: number; calls: number }>)
+
   const models = branchCalls.reduce((acc, c) => {
-    const m = acc[c.model ?? "unknown"] ?? { co2g: 0, tokens: 0 }
+    const key = c.model ?? "unknown"
+    const m = acc[key] ?? { co2g: 0, tokens: 0, provider: c.providerID ?? "unknown" }
     m.co2g += c.co2g
     m.tokens += c.inputTokens + c.outputTokens
-    acc[c.model ?? "unknown"] = m
+    acc[key] = m
     return acc
-  }, {} as Record<string, { co2g: number; tokens: number }>)
+  }, {} as Record<string, { co2g: number; tokens: number; provider: string }>)
 
   return {
     branch,
@@ -35,6 +46,7 @@ export function branchFootprint(calls: CallRecord[], branch: string, project: st
     outputTokens: branchCalls.reduce((sum, c) => sum + c.outputTokens, 0),
     sessionCount: new Set(branchCalls.map((c) => c.sessionID)).size,
     callCount: branchCalls.length,
+    providers,
     models,
   }
 }
@@ -54,7 +66,7 @@ export function formatFootprintMarkdown(fp: BranchFootprint, commitHash?: string
   const tokensOut = fp.outputTokens.toLocaleString()
 
   const lines = [
-    `## GreenPT Carbon Report`,
+    `## Alder Carbon Report`,
     ``,
     `**Branch:** \`${fp.branch}\`${commitHash ? `  \n**Commit:** \`${commitHash}\`` : ""}`,
     `**Project:** \`${fp.project}\``,
@@ -74,14 +86,21 @@ export function formatFootprintMarkdown(fp: BranchFootprint, commitHash?: string
     `| Output | ${tokensOut} |`,
   ]
 
-  if (Object.keys(fp.models).length > 0) {
-    lines.push(``, `### By Model`, ``, `| Model | CO₂e | Tokens |`, `|-------|------|--------|`)
-    for (const [model, data] of Object.entries(fp.models)) {
-      lines.push(`| ${model} | ${data.co2g.toFixed(2)} g | ${data.tokens.toLocaleString()} |`)
+  if (Object.keys(fp.providers).length > 0) {
+    lines.push(``, `### By Provider`, ``, `| Provider | CO₂e | Tokens | Calls |`, `|----------|------|--------|-------|`)
+    for (const [provider, data] of Object.entries(fp.providers)) {
+      lines.push(`| ${provider} | ${data.co2g.toFixed(2)} g | ${data.tokens.toLocaleString()} | ${data.calls} |`)
     }
   }
 
-  lines.push(``, `---`, `*Measured by [ALDER](https://github.com/DigitalPebble/alder) using GreenPT provider data*`)
+  if (Object.keys(fp.models).length > 0) {
+    lines.push(``, `### By Model`, ``, `| Model | Provider | CO₂e | Tokens |`, `|-------|----------|------|--------|`)
+    for (const [model, data] of Object.entries(fp.models)) {
+      lines.push(`| ${model} | ${data.provider} | ${data.co2g.toFixed(2)} g | ${data.tokens.toLocaleString()} |`)
+    }
+  }
+
+  lines.push(``, `---`, `*Measured by [ALDER](https://github.com/DigitalPebble/alder) using provider-reported data*`)
 
   return lines.join("\n")
 }
