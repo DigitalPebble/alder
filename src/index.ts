@@ -1,8 +1,17 @@
 import { Plugin } from "@opencode/plugin"
+import { execSync } from "node:child_process"
 import { extractRecord } from "./core/impact.ts"
 import type { Period } from "./core/aggregate.ts"
 import { periodReport, sessionReport } from "./report/text.ts"
 import { appendCall, readCalls } from "./store/calls.ts"
+
+function getCurrentBranch(): string | undefined {
+  try {
+    return execSync("git rev-parse --abbrev-ref HEAD", { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }).trim()
+  } catch {
+    return undefined
+  }
+}
 
 const PERIODS = ["day", "week", "month", "year"]
 
@@ -20,7 +29,6 @@ export default Plugin.define({
             .then((body) => {
               const record = extractRecord(body)
               if (!record || !record.requestId) return
-              const branchValue = ctx.vcs?.branch
               appendCall({
                 ...record,
                 ts: Date.now(),
@@ -29,7 +37,7 @@ export default Plugin.define({
                 providerID: event.model?.providerID,
                 model: record.model ?? event.model?.id,
                 kind: event.kind,
-                gitBranch: typeof branchValue === "string" ? branchValue : undefined,
+                gitBranch: getCurrentBranch(),
               })
             })
             .catch(() => {})
@@ -64,8 +72,7 @@ export default Plugin.define({
           },
           execute: async (input: any) => {
             const calls = readCalls()
-            const branchValue = ctx.vcs?.branch
-            const branch = typeof branchValue === "string" ? branchValue : undefined
+            const branch = getCurrentBranch()
             const project = ctx.location.project.canonical ?? ctx.location.directory
             if (!branch) {
               return { error: "Not in a git repository or no branch detected" }
