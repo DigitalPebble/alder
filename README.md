@@ -8,11 +8,13 @@ Tested with OpenCode 2.5.1 (the V2 plugin API) and the `gemma4` model on GreenPT
 
 ## What you get
 
-- **Capture.** Every model response that carries a GreenPT `impact` object is stored: energy (Wh), emissions (g CO2e), tokens, model, session, project and call kind (`primary`, `title`, ...).
+- **Capture.** Every model response that carries a GreenPT `impact` object is stored: energy (Wh), emissions (g CO2e), tokens, model, session, project, git branch and call kind (`primary`, `title`, ...).
 - **Sidebar.** A "GreenPT footprint" block in the session sidebar with session, today, month and all-time totals. The session total includes sub-agent sessions.
 - **`/co2`** in the TUI prompt. Opens a dialog with the current session's footprint. `/co2 day`, `/co2 week`, `/co2 month` and `/co2 year` show totals per period instead. It does not call the model.
 - **Command palette** entry "GreenPT carbon report", with a period picker.
 - **`co2_report` tool** that the model can call, for example when you ask "what is this session's footprint?". Optional argument `period`: `day`, `week`, `month` or `year`.
+- **`/carbon-pr`** in the TUI prompt. Posts the carbon footprint of the current git branch as a sticky comment on the associated GitHub PR. Requires the `gh` CLI. Use `/carbon-pr --dry-run` to preview.
+- **`carbon_pr` tool** that the model can call to post or preview the PR footprint.
 
 ## Install
 
@@ -80,6 +82,7 @@ GreenPT reports energy in watt-milliseconds and emissions in micrograms CO2e. Th
 - The TUI reads the data file directly, so the TUI and the OpenCode server must share a filesystem. A remote server is not supported yet.
 - The sidebar is a TUI feature. Whether anything shows in the desktop app is untested.
 - Per-call figures vary with inference time, so identical prompts give different numbers.
+- PR footprint (`/carbon-pr`) requires the GitHub CLI (`gh`) and an open PR for the current branch.
 
 ## Development
 

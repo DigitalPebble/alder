@@ -6,6 +6,7 @@ export type CallRecord = {
   providerID?: string
   model?: string
   kind?: string
+  gitBranch?: string
   inputTokens: number
   outputTokens: number
   reasoningTokens: number

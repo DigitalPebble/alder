@@ -79,6 +79,26 @@ export default Plugin.define({
             await context.ui.dialog.alert({ title: "GreenPT carbon report", message: periodReport(readCallsCached(), period) })
           },
         },
+        {
+          id: "alder.carbon-pr",
+          title: "GreenPT carbon: PR footprint",
+          group: "Carbon",
+          palette: true,
+          slash: { name: "carbon-pr" },
+          run: async (input?: string) => {
+            const dryRun = input?.trim() === "--dry-run" || input?.trim() === "-n"
+            try {
+              const result = await context.command.execute("carbon_pr", { dryRun })
+              if (result.error) {
+                await context.ui.dialog.alert({ title: "Error", message: result.error })
+              } else if (result.output) {
+                await context.ui.dialog.alert({ title: "PR Footprint", message: result.output })
+              }
+            } catch (e: any) {
+              await context.ui.dialog.alert({ title: "Error", message: e?.message ?? "Failed to post PR footprint" })
+            }
+          },
+        },
       ],
     }))
 

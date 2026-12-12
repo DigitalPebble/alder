@@ -28,6 +28,7 @@ export default Plugin.define({
                 providerID: event.model?.providerID,
                 model: record.model ?? event.model?.id,
                 kind: event.kind,
+                gitBranch: ctx.vcs?.branch,
               })
             })
             .catch(() => {})
@@ -48,6 +49,45 @@ export default Plugin.define({
               ? periodReport(calls, input.period)
               : sessionReport(calls, context.sessionID)
             return { content }
+          },
+        })
+        editor.add({
+          name: "carbon_pr",
+          description: "Post the GreenPT-measured carbon footprint of the current branch as a GitHub PR comment",
+          input: {
+            type: "object",
+            properties: {
+              dryRun: { type: "boolean", description: "Preview without posting" },
+            },
+            additionalProperties: false,
+          },
+          execute: async (input: any) => {
+            const calls = readCalls()
+            const branch = ctx.vcs?.branch
+            const project = ctx.location.project.canonical ?? ctx.location.directory
+            if (!branch) {
+              return { error: "Not in a git repository or no branch detected" }
+            }
+            const { branchFootprint, formatFootprintMarkdown } = await import("./core/branch.ts")
+            const fp = branchFootprint(calls, branch, project)
+            if (fp.callCount === 0) {
+              return { output: `No GreenPT calls recorded for branch "${branch}"` }
+            }
+            const { getCurrentPR, upsertCarbonComment, getCurrentCommit } = await import("./pr/gh.ts")
+            const commitHash = getCurrentCommit() ?? undefined
+            const markdown = formatFootprintMarkdown(fp, commitHash)
+            if (input?.dryRun) {
+              return { output: `Preview for branch "${branch}":\n\n${markdown}` }
+            }
+            const pr = getCurrentPR()
+            if (!pr) {
+              return { error: "No open PR found for current branch. Create one first with 'gh pr create'." }
+            }
+            if (pr.headBranch !== branch) {
+              return { error: `PR branch mismatch: PR is "${pr.headBranch}", current branch is "${branch}"` }
+            }
+            upsertCarbonComment(pr.number, markdown)
+            return { output: `Posted carbon footprint to PR #${pr.number}: ${fp.co2g.toFixed(2)} g CO₂e` }
           },
         })
       }),

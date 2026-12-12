@@ -1,0 +1,107 @@
+import { describe, it } from "node:test"
+import assert from "node:assert"
+import type { CallRecord } from "../src/core/impact.ts"
+import { branchFootprint, formatFootprintMarkdown } from "../src/core/branch.ts"
+
+const mockCalls: CallRecord[] = [
+  {
+    requestId: "req-1",
+    ts: Date.now(),
+    sessionID: "sess-1",
+    project: "alder",
+    providerID: "greenpt",
+    model: "gemma4",
+    kind: "primary",
+    gitBranch: "feature/test",
+    inputTokens: 1000,
+    outputTokens: 100,
+    reasoningTokens: 0,
+    energyWh: 0.01,
+    co2g: 0.5,
+    inferenceMs: 100,
+    impactVersion: "20250922",
+  },
+  {
+    requestId: "req-2",
+    ts: Date.now(),
+    sessionID: "sess-1",
+    project: "alder",
+    providerID: "greenpt",
+    model: "gemma4",
+    kind: "primary",
+    gitBranch: "feature/test",
+    inputTokens: 2000,
+    outputTokens: 200,
+    reasoningTokens: 50,
+    energyWh: 0.02,
+    co2g: 1.5,
+    inferenceMs: 200,
+    impactVersion: "20250922",
+  },
+  {
+    requestId: "req-3",
+    ts: Date.now(),
+    sessionID: "sess-2",
+    project: "alder",
+    providerID: "greenpt",
+    model: "gemma4",
+    kind: "primary",
+    gitBranch: "main",
+    inputTokens: 500,
+    outputTokens: 50,
+    reasoningTokens: 0,
+    energyWh: 0.005,
+    co2g: 0.25,
+    inferenceMs: 50,
+    impactVersion: "20250922",
+  },
+]
+
+describe("branchFootprint", () => {
+  it("sums calls for a specific branch", () => {
+    const fp = branchFootprint(mockCalls, "feature/test", "alder")
+    assert.strictEqual(fp.branch, "feature/test")
+    assert.strictEqual(fp.project, "alder")
+    assert.strictEqual(fp.co2g, 2.0)
+    assert.strictEqual(fp.energyWh, 0.03)
+    assert.strictEqual(fp.inputTokens, 3000)
+    assert.strictEqual(fp.outputTokens, 300)
+    assert.strictEqual(fp.sessionCount, 1)
+    assert.strictEqual(fp.callCount, 2)
+  })
+
+  it("returns zero for empty branch", () => {
+    const fp = branchFootprint(mockCalls, "nonexistent", "alder")
+    assert.strictEqual(fp.co2g, 0)
+    assert.strictEqual(fp.callCount, 0)
+  })
+
+  it("filters by project", () => {
+    const fp = branchFootprint(mockCalls, "feature/test", "other-project")
+    assert.strictEqual(fp.callCount, 0)
+  })
+})
+
+describe("formatFootprintMarkdown", () => {
+  it("formats small CO2 in grams", () => {
+    const fp = branchFootprint(mockCalls, "feature/test", "alder")
+    const md = formatFootprintMarkdown(fp)
+    assert.ok(md.includes("2.00 g"))
+    assert.ok(md.includes("feature/test"))
+    assert.ok(md.includes("alder"))
+    assert.ok(md.includes("| CO₂e |"))
+    assert.ok(md.includes("github.com/DigitalPebble/alder"))
+  })
+
+  it("includes commit hash when provided", () => {
+    const fp = branchFootprint(mockCalls, "feature/test", "alder")
+    const md = formatFootprintMarkdown(fp, "abc1234")
+    assert.ok(md.includes("`abc1234`"))
+  })
+
+  it("formats large CO2 in kg", () => {
+    const largeFp: any = { ...branchFootprint(mockCalls, "feature/test", "alder"), co2g: 1500 }
+    const md = formatFootprintMarkdown(largeFp)
+    assert.ok(md.includes("1.50 kg"))
+  })
+})
