@@ -20,6 +20,7 @@ export default Plugin.define({
             .then((body) => {
               const record = extractRecord(body)
               if (!record || !record.requestId) return
+              const branchValue = ctx.vcs?.branch
               appendCall({
                 ...record,
                 ts: Date.now(),
@@ -28,7 +29,7 @@ export default Plugin.define({
                 providerID: event.model?.providerID,
                 model: record.model ?? event.model?.id,
                 kind: event.kind,
-                gitBranch: ctx.vcs?.branch,
+                gitBranch: typeof branchValue === "string" ? branchValue : undefined,
               })
             })
             .catch(() => {})
@@ -63,7 +64,8 @@ export default Plugin.define({
           },
           execute: async (input: any) => {
             const calls = readCalls()
-            const branch = ctx.vcs?.branch
+            const branchValue = ctx.vcs?.branch
+            const branch = typeof branchValue === "string" ? branchValue : undefined
             const project = ctx.location.project.canonical ?? ctx.location.directory
             if (!branch) {
               return { error: "Not in a git repository or no branch detected" }
