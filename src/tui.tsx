@@ -2,6 +2,7 @@
 import { Plugin } from "@opencode/plugin/tui"
 import { createSignal } from "solid-js"
 import { periodReport, sessionReport } from "./report/text.ts"
+import { postBranchReport } from "./pr/report.ts"
 import { sidebarSummary } from "./report/summary.ts"
 import { readCallsCached } from "./store/calls.ts"
 
@@ -81,21 +82,27 @@ export default Plugin.define({
         },
         {
           id: "alder.carbon-pr",
-          title: "GreenPT carbon: PR footprint",
+          title: "GreenPT carbon: post PR footprint",
           group: "Carbon",
           palette: true,
-          slash: { name: "carbon-pr" },
+          slash: { name: "carbon-pr", arguments: true },
           run: async (input?: string) => {
-            const dryRun = input?.trim() === "--dry-run" || input?.trim() === "-n"
+            const dryRun = ["--dry-run", "-n"].includes((input ?? "").trim())
+            const directory: string | undefined = context.location?.directory ?? context.data.location.default()?.directory
+            if (!directory) {
+              await context.ui.dialog.alert({ title: "Alder PR footprint", message: "Cannot tell which directory this session is in." })
+              return
+            }
+            const projects: Array<{ canonical: string; sandboxes?: string[] }> = context.data.project.list() ?? []
+            const project = projects.find((p) => p.canonical === directory || p.sandboxes?.includes(directory))?.canonical ?? directory
             try {
-              const result = await context.command.execute("carbon_pr", { dryRun })
-              if (result.error) {
-                await context.ui.dialog.alert({ title: "Error", message: result.error })
-              } else if (result.output) {
-                await context.ui.dialog.alert({ title: "PR Footprint", message: result.output })
-              }
+              const result = postBranchReport({ calls: readCallsCached(), directory, project, dryRun })
+              await context.ui.dialog.alert({
+                title: "Alder PR footprint",
+                message: "error" in result ? result.error : result.output,
+              })
             } catch (e: any) {
-              await context.ui.dialog.alert({ title: "Error", message: e?.message ?? "Failed to post PR footprint" })
+              await context.ui.dialog.alert({ title: "Alder PR footprint", message: String(e?.message ?? e) })
             }
           },
         },

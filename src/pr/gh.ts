@@ -37,6 +37,17 @@ export function getCurrentPR(cwd?: string, run: Run = defaultRun): PRInfo | null
 }
 
 /**
+ * Current git branch in `cwd`, or null.
+ */
+export function getCurrentBranch(cwd?: string, run: Run = defaultRun): string | null {
+  try {
+    return run("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd }).trim() || null
+  } catch {
+    return null
+  }
+}
+
+/**
  * Get current git commit hash.
  */
 export function getCurrentCommit(cwd?: string, run: Run = defaultRun): string | null {

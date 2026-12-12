@@ -1,19 +1,9 @@
 import { Plugin } from "@opencode/plugin"
-import { execSync } from "node:child_process"
 import { extractMissing, extractRecord } from "./core/impact.ts"
-import { formatCo2 } from "./core/aggregate.ts"
-import type { Period } from "./core/aggregate.ts"
+import { getCurrentBranch } from "./pr/gh.ts"
+import { postBranchReport } from "./pr/report.ts"
 import { periodReport, sessionReport } from "./report/text.ts"
 import { appendCall, readCalls } from "./store/calls.ts"
-
-function getCurrentBranch(dir?: string): string | undefined {
-  try {
-    const opts = dir ? { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], cwd: dir } as const : { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] } as const
-    return execSync("git rev-parse --abbrev-ref HEAD", opts).trim()
-  } catch {
-    return undefined
-  }
-}
 
 const PERIODS = ["day", "week", "month", "year"]
 
@@ -41,7 +31,7 @@ export default Plugin.define({
                 providerID: event.model?.providerID,
                 model: record.model ?? event.model?.id,
                 kind: event.kind,
-                gitBranch: getCurrentBranch(project),
+                gitBranch: getCurrentBranch(ctx.location.directory) ?? undefined,
                 source: reported ? "reported" : "missing",
               })
             })
@@ -67,7 +57,7 @@ export default Plugin.define({
         })
         editor.add({
           name: "carbon_pr",
-          description: "Post the GreenPT-measured carbon footprint of the current branch as a GitHub PR comment",
+          description: "Post the carbon footprint of the current git branch as a sticky comment on its GitHub PR (updated in place on re-run). Use dryRun to preview.",
           input: {
             type: "object",
             properties: {
@@ -76,36 +66,15 @@ export default Plugin.define({
             additionalProperties: false,
           },
           execute: async (input: any) => {
-            const calls = readCalls()
-            const project = ctx.location.project.canonical ?? ctx.location.directory
-            const branch = getCurrentBranch(project)
-            if (!branch) {
-              return { error: "Not in a git repository or no branch detected" }
-            }
-            const { branchFootprint, formatFootprintMarkdown } = await import("./core/branch.ts")
-            const fp = branchFootprint(calls, branch, project)
-            if (fp.callCount === 0) {
-              return { output: `No model calls recorded for branch "${branch}"` }
-            }
-            const { getCurrentPR, upsertCarbonComment, getCurrentCommit } = await import("./pr/gh.ts")
-            const commitHash = getCurrentCommit(project) ?? undefined
-            const markdown = formatFootprintMarkdown(fp, commitHash)
-            if (input?.dryRun) {
-              return { output: `Preview for branch "${branch}":\n\n${markdown}` }
-            }
-            const pr = getCurrentPR(project)
-            if (!pr) {
-              return { error: "No open PR found for current branch. Create one first with 'gh pr create'." }
-            }
-            if (pr.headBranch !== branch) {
-              return { error: `PR branch mismatch: PR is "${pr.headBranch}", current branch is "${branch}"` }
-            }
-            try {
-              const { action } = upsertCarbonComment(pr.repository, pr.number, markdown)
-              return { output: `${action === "updated" ? "Updated" : "Posted"} carbon footprint on PR #${pr.number}: ${formatCo2(fp.co2g)} CO₂e` }
-            } catch (e: any) {
-              return { error: `Could not post to PR #${pr.number}: ${String(e?.stderr || e?.message || e).trim()}` }
-            }
+            const directory = ctx.location.directory
+            const result = postBranchReport({
+              calls: readCalls(),
+              directory,
+              project: ctx.location.project.canonical ?? directory,
+              dryRun: Boolean(input?.dryRun),
+            })
+            if ("error" in result) throw new Error(result.error)
+            return { content: result.output }
           },
         })
       }),

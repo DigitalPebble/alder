@@ -76,3 +76,72 @@ describe("upsertCarbonComment", () => {
     assert.ok(!calls.some((c) => c.args[0] === "pr" && c.args[1] === "comment"))
   })
 })
+
+import { postBranchReport } from "../src/pr/report.ts"
+import type { CallRecord } from "../src/core/impact.ts"
+
+const call = (over: Partial<CallRecord> = {}): CallRecord => ({
+  requestId: "r1", ts: 0, sessionID: "s", project: "/p", providerID: "greenpt", model: "m", gitBranch: "feat",
+  inputTokens: 10, outputTokens: 5, reasoningTokens: 0, energyWh: 1, co2g: 2, inferenceMs: 1, impactVersion: "v", ...over,
+})
+
+function repoGh(opts: { branch?: string; prHead?: string; hasPr?: boolean; existing?: string; failPatch?: boolean }) {
+  const calls: Call[] = []
+  const run: Run = (cmd, args, o) => {
+    calls.push({ cmd, args, input: o?.input })
+    if (cmd === "git" && args[0] === "rev-parse" && args.includes("--abbrev-ref")) return `${opts.branch ?? "feat"}\n`
+    if (cmd === "git") return "abc1234\n"
+    if (args[0] === "pr" && args[1] === "view") {
+      if (opts.hasPr === false) throw new Error("no pull requests found")
+      return JSON.stringify({ number: 7, headRefName: opts.prHead ?? "feat", baseRefName: "main", url: "https://github.com/o/r/pull/7" })
+    }
+    if (args[0] === "api" && args[1] === "user") return "me\n"
+    if (args.includes("--paginate")) return opts.existing ?? ""
+    if (opts.failPatch && args.includes("PATCH")) throw Object.assign(new Error("x"), { stderr: "HTTP 403" })
+    return ""
+  }
+  return { run, calls }
+}
+
+describe("postBranchReport", () => {
+  const base = { directory: "/p", project: "/p" }
+
+  it("previews without touching GitHub", () => {
+    const { run, calls } = repoGh({})
+    const r = postBranchReport({ ...base, calls: [call()], dryRun: true, run })
+    assert.ok("output" in r && r.output.includes("## Alder Carbon Report") && r.output.includes("nothing posted"))
+    assert.ok(!calls.some((c) => c.cmd === "gh"))
+  })
+
+  it("reports when nothing was recorded for the branch", () => {
+    const r = postBranchReport({ ...base, calls: [call({ gitBranch: "other" })], run: repoGh({}).run })
+    assert.deepEqual(r, { output: 'No model calls recorded for branch "feat".' })
+  })
+
+  it("errors on a detached HEAD", () => {
+    const r = postBranchReport({ ...base, calls: [call()], run: repoGh({ branch: "HEAD" }).run })
+    assert.ok("error" in r)
+  })
+
+  it("errors when the branch has no PR", () => {
+    const r = postBranchReport({ ...base, calls: [call()], run: repoGh({ hasPr: false }).run })
+    assert.ok("error" in r && r.error.includes("No open PR"))
+  })
+
+  it("errors on a PR branch mismatch", () => {
+    const r = postBranchReport({ ...base, calls: [call()], run: repoGh({ prHead: "elsewhere" }).run })
+    assert.ok("error" in r && r.error.includes("mismatch"))
+  })
+
+  it("creates, then updates, the comment", () => {
+    const created = postBranchReport({ ...base, calls: [call()], run: repoGh({}).run })
+    assert.ok("output" in created && created.output.startsWith("Posted carbon footprint on PR #7"))
+    const updated = postBranchReport({ ...base, calls: [call()], run: repoGh({ existing: "99\n" }).run })
+    assert.ok("output" in updated && updated.output.startsWith("Updated carbon footprint on PR #7"))
+  })
+
+  it("returns gh's message when posting fails", () => {
+    const r = postBranchReport({ ...base, calls: [call()], run: repoGh({ existing: "99\n", failPatch: true }).run })
+    assert.ok("error" in r && r.error.includes("HTTP 403"))
+  })
+})

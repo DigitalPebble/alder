@@ -26,6 +26,10 @@ Capture works end to end (verified live on OpenCode 2.5.1 with GreenPT `gemma4`)
 - Refresh: a Solid signal bumped by `session.execution.succeeded` and a 5 s timer; `readCallsCached` rereads the JSONL only when mtime or size changes.
 - TUI slash command `/co2 [day|week|month|year]` (keymap command with `slash`), bare form shows the session family's report in an alert dialog. Palette command "GreenPT carbon report" opens a period picker. Both verified live; neither makes a model call.
 - The server `/co2` command was removed: `ctx.session.synthetic` triggers a model turn (an extra billed call, and carbon). Use TUI commands for display. The `co2_report` tool stays (verified live: the model calls it and returns the report).
+- The TUI `Context` has no `command` or tool runner: a TUI command cannot call a server tool. `/carbon-pr` therefore calls the shared `postBranchReport` (`src/pr/report.ts`) directly, as does the `carbon_pr` tool. Directory comes from `context.location.directory`; the project key from `context.data.project.list()` (`canonical` or `sandboxes`). Verified live: `/carbon-pr --dry-run` and `/carbon-pr` (updates the PR comment in place). Slash commands only receive arguments when `slash.arguments` is true.
+- A tool's `execute` must return `{ content }` (`output` needs a declared output schema; there is no `error` field). Fail by throwing.
+- `ctx.vcs.branch` is an object (`VcsBranch`), not a string: use `git rev-parse` in `ctx.location.directory`.
+- `gh pr view --json` has no `owner`/`name` fields: derive owner/repo from `url`.
 - In the TUI, typing `/co2` then Enter only completes the menu entry; a second Enter runs it.
 - `run "/co2"` from the CLI is sent to the model as plain text, not dispatched as a command.
 - The TUI reads the JSONL file directly, so it only works when the TUI and server share a filesystem. A remote server would need the data served through an RPC part (`./rpc`) instead.
