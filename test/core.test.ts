@@ -1,0 +1,79 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
+import { extractRecord, normalizeImpact, parseSse } from "../src/core/impact.ts"
+import { bucket, byPeriod, sum } from "../src/core/aggregate.ts"
+
+const fx = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8")
+
+test("normalizeImpact converts Wms and ugCO2e", () => {
+  const n = normalizeImpact({ version: "v", inferenceTime: { total: 197, unit: "ms" }, energy: { total: 3_600_000, unit: "Wms" }, emissions: { total: 1_000_000, unit: "ugCO2e" } })
+  assert.equal(n?.energyWh, 1)
+  assert.equal(n?.co2g, 1)
+  assert.equal(n?.inferenceMs, 197)
+})
+
+test("normalizeImpact rejects unknown units and shapes", () => {
+  assert.equal(normalizeImpact({ energy: { total: 1, unit: "furlongs" }, emissions: { total: 1, unit: "ugCO2e" } }), undefined)
+  assert.equal(normalizeImpact({ energy: 5 }), undefined)
+  assert.equal(normalizeImpact(null), undefined)
+})
+
+test("non-streaming fixture", () => {
+  const r = extractRecord(fx("chat-nonstream.json"))
+  assert.equal(r?.requestId, "chatcmpl-33cd81cf-c2eb-4a04-b4ba-89f1a0e53494")
+  assert.equal(r?.model, "gemma4")
+  assert.equal(r?.inputTokens, 18)
+  assert.equal(r?.outputTokens, 20)
+  assert.equal(r?.reasoningTokens, 19)
+  assert.ok(Math.abs(r!.energyWh - 76823 / 3_600_000) < 1e-12)
+  assert.ok(Math.abs(r!.co2g - 594e-6) < 1e-12)
+})
+
+for (const name of ["chat-stream-usage.txt", "chat-stream-plain.txt"]) {
+  test(`streaming fixture ${name}`, () => {
+    assert.ok(parseSse(fx(name)).length > 1)
+    const r = extractRecord(fx(name))
+    assert.ok(r && r.energyWh > 0 && r.co2g > 0)
+    assert.equal(r.inputTokens, 18)
+  })
+}
+
+test("body without impact yields nothing", () => {
+  assert.equal(extractRecord('{"id":"x","usage":{}}'), undefined)
+  assert.equal(extractRecord("data: [DONE]\n\n"), undefined)
+})
+
+test("aggregation and buckets", () => {
+  const base = { requestId: "", inputTokens: 1, outputTokens: 2, reasoningTokens: 0, inferenceMs: 0, impactVersion: "" }
+  const t1 = Date.UTC(2026, 11, 11)
+  const t2 = Date.UTC(2026, 11, 12)
+  const calls = [
+    { ...base, requestId: "a", ts: t1, energyWh: 1, co2g: 2 },
+    { ...base, requestId: "b", ts: t2, energyWh: 3, co2g: 4 },
+  ]
+  assert.deepEqual(sum(calls), { calls: 2, inputTokens: 2, outputTokens: 4, energyWh: 4, co2g: 6 })
+  assert.equal(bucket(t1, "week"), "2026-W50")
+  assert.equal(bucket(Date.UTC(2027, 0, 1), "week"), "2026-W53")
+  assert.deepEqual([...byPeriod(calls, "day").keys()], ["2026-12-11", "2026-12-12"])
+  assert.equal(byPeriod(calls, "month").get("2026-12")?.co2g, 6)
+})
+
+import { sidebarSummary } from "../src/report/summary.ts"
+
+test("sidebar summary scopes session, today, month, all-time", () => {
+  const base = { requestId: "", inputTokens: 0, outputTokens: 0, reasoningTokens: 0, inferenceMs: 0, impactVersion: "" }
+  const now = Date.UTC(2026, 11, 11, 12)
+  const calls = [
+    { ...base, requestId: "a", ts: now, sessionID: "s1", energyWh: 1, co2g: 1 },
+    { ...base, requestId: "b", ts: now, sessionID: "child", energyWh: 1, co2g: 1 },
+    { ...base, requestId: "c", ts: now - 86_400_000, sessionID: "other", energyWh: 1, co2g: 1 },
+    { ...base, requestId: "d", ts: Date.UTC(2026, 10, 1), sessionID: "old", energyWh: 1, co2g: 1 },
+  ]
+  const s = sidebarSummary(calls, ["s1", "child"], now)
+  assert.equal(s.calls, 2)
+  assert.equal(s.session, "2.00 g · 2.00 Wh")
+  assert.equal(s.today, "2.00 g · 2.00 Wh")
+  assert.equal(s.month, "3.00 g · 3.00 Wh")
+  assert.equal(s.allTime, "4.00 g · 4.00 Wh")
+})

@@ -1,0 +1,38 @@
+data: {"id":"chatcmpl-29dab628-2971-4b2f-8a9f-2c0eda6c1b4b","object":"chat.completion.chunk","created":1797014034,"model":"gemma4","choices":[{"index":0,"delta":{"role":"assistant","content":""},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-29dab628-2971-4b2f-8a9f-2c0eda6c1b4b","object":"chat.completion.chunk","created":1797014034,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":"The"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-29dab628-2971-4b2f-8a9f-2c0eda6c1b4b","object":"chat.completion.chunk","created":1797014034,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":" user"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-29dab628-2971-4b2f-8a9f-2c0eda6c1b4b","object":"chat.completion.chunk","created":1797014034,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":" said"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-29dab628-2971-4b2f-8a9f-2c0eda6c1b4b","object":"chat.completion.chunk","created":1797014034,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":" \""},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-29dab628-2971-4b2f-8a9f-2c0eda6c1b4b","object":"chat.completion.chunk","created":1797014034,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":"Say"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-29dab628-2971-4b2f-8a9f-2c0eda6c1b4b","object":"chat.completion.chunk","created":1797014034,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":" hi"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-29dab628-2971-4b2f-8a9f-2c0eda6c1b4b","object":"chat.completion.chunk","created":1797014034,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":"\"."},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-29dab628-2971-4b2f-8a9f-2c0eda6c1b4b","object":"chat.completion.chunk","created":1797014034,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":"\nThe"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-29dab628-2971-4b2f-8a9f-2c0eda6c1b4b","object":"chat.completion.chunk","created":1797014034,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":" user"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-29dab628-2971-4b2f-8a9f-2c0eda6c1b4b","object":"chat.completion.chunk","created":1797014034,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":" wants"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-29dab628-2971-4b2f-8a9f-2c0eda6c1b4b","object":"chat.completion.chunk","created":1797014034,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":" me"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-29dab628-2971-4b2f-8a9f-2c0eda6c1b4b","object":"chat.completion.chunk","created":1797014034,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":" to"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-29dab628-2971-4b2f-8a9f-2c0eda6c1b4b","object":"chat.completion.chunk","created":1797014034,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":" say"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-29dab628-2971-4b2f-8a9f-2c0eda6c1b4b","object":"chat.completion.chunk","created":1797014034,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":" \""},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-29dab628-2971-4b2f-8a9f-2c0eda6c1b4b","object":"chat.completion.chunk","created":1797014034,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":"Hi"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-29dab628-2971-4b2f-8a9f-2c0eda6c1b4b","object":"chat.completion.chunk","created":1797014034,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":"\""},"logprobs":null,"finish_reason":"length"}]}
+
+data: {"id":"chatcmpl-29dab628-2971-4b2f-8a9f-2c0eda6c1b4b","object":"chat.completion.chunk","created":1797014034,"model":"gemma4","choices":[]}
+
+data: {"id":"chatcmpl-29dab628-2971-4b2f-8a9f-2c0eda6c1b4b","object":"chat.completion.chunk","created":1797014034,"model":"gemma4","choices":[],"usage":{"prompt_tokens":18,"total_tokens":38,"completion_tokens":20,"completion_tokens_details":{"reasoning_tokens":19},"prompt_tokens_details":{"cached_tokens":0},"inferenceTiming":{"inferenceTimeMs":586.5689270002767,"ttftMs":307}},"impact":{"version":"20250922","inferenceTime":{"total":587,"unit":"ms"},"energy":{"total":228674,"unit":"Wms"},"emissions":{"total":1768,"unit":"ugCO2e"}}}
+

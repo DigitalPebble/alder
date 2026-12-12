@@ -1,0 +1,36 @@
+data: {"id":"chatcmpl-724b9817-db3b-42d1-806b-361a1abb5fbe","object":"chat.completion.chunk","created":1797014033,"model":"gemma4","choices":[{"index":0,"delta":{"role":"assistant","content":""},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-724b9817-db3b-42d1-806b-361a1abb5fbe","object":"chat.completion.chunk","created":1797014033,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":"The"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-724b9817-db3b-42d1-806b-361a1abb5fbe","object":"chat.completion.chunk","created":1797014033,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":" user"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-724b9817-db3b-42d1-806b-361a1abb5fbe","object":"chat.completion.chunk","created":1797014033,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":" said"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-724b9817-db3b-42d1-806b-361a1abb5fbe","object":"chat.completion.chunk","created":1797014033,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":" \""},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-724b9817-db3b-42d1-806b-361a1abb5fbe","object":"chat.completion.chunk","created":1797014033,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":"Say"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-724b9817-db3b-42d1-806b-361a1abb5fbe","object":"chat.completion.chunk","created":1797014033,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":" hi"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-724b9817-db3b-42d1-806b-361a1abb5fbe","object":"chat.completion.chunk","created":1797014033,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":"\"."},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-724b9817-db3b-42d1-806b-361a1abb5fbe","object":"chat.completion.chunk","created":1797014033,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":"\nThe"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-724b9817-db3b-42d1-806b-361a1abb5fbe","object":"chat.completion.chunk","created":1797014033,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":" user"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-724b9817-db3b-42d1-806b-361a1abb5fbe","object":"chat.completion.chunk","created":1797014033,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":" wants"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-724b9817-db3b-42d1-806b-361a1abb5fbe","object":"chat.completion.chunk","created":1797014033,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":" a"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-724b9817-db3b-42d1-806b-361a1abb5fbe","object":"chat.completion.chunk","created":1797014033,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":" friendly"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-724b9817-db3b-42d1-806b-361a1abb5fbe","object":"chat.completion.chunk","created":1797014033,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":" greeting"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-724b9817-db3b-42d1-806b-361a1abb5fbe","object":"chat.completion.chunk","created":1797014033,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":"."},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-724b9817-db3b-42d1-806b-361a1abb5fbe","object":"chat.completion.chunk","created":1797014033,"model":"gemma4","choices":[{"index":0,"delta":{"reasoning":"\n\""},"logprobs":null,"finish_reason":"length"}]}
+
+data: {"id":"chatcmpl-724b9817-db3b-42d1-806b-361a1abb5fbe","object":"chat.completion.chunk","created":1797014033,"model":"gemma4","choices":[]}
+
+data: {"id":"chatcmpl-724b9817-db3b-42d1-806b-361a1abb5fbe","object":"chat.completion.chunk","created":1797014033,"model":"gemma4","choices":[],"usage":{"prompt_tokens":18,"total_tokens":38,"completion_tokens":20,"completion_tokens_details":{"reasoning_tokens":19},"prompt_tokens_details":{"cached_tokens":0},"inferenceTiming":{"inferenceTimeMs":473.5384729998186,"ttftMs":193}},"impact":{"version":"20250922","inferenceTime":{"total":474,"unit":"ms"},"energy":{"total":184609,"unit":"Wms"},"emissions":{"total":1427,"unit":"ugCO2e"}}}
+
