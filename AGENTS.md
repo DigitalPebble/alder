@@ -1,10 +1,10 @@
 # ALDER
 
-ALDER (Accounting for LLM Derived Energy and Reports) is an OpenCode plugin that records the carbon data GreenPT returns with each API call, and turns it into session totals, period totals and PR summaries. It starts as a TUI plugin. The model is `claude-carbon` (a Claude Code plugin), with one difference: the numbers are reported by the provider, not estimated from tokens.
+ALDER (Accounting for LLM Derived Energy and Reports) is an OpenCode plugin that records provider-reported impact where available, estimates impact for supported Claude model families when providers do not report it, and turns the results into session totals, period totals and PR summaries. Estimates use a versioned methodology and configurable carbon intensity; they are marked separately from reported values.
 
 ## Status
 
-Capture works end to end (verified live on OpenCode 2.5.1 with GreenPT `gemma4`). Built: impact parsing, aggregation, JSONL store, `http.response` capture hook, `/carbon` command, `carbon_report` tool, TUI sidebar, PR summary (`carbon_pr` tool, `/carbon-pr`). Calls without impact data are stored with `source: "missing"` and counted separately. Not built: estimate fallback.
+Capture works end to end (verified live on OpenCode 2.5.1 with GreenPT `gemma4`). Built: impact parsing, aggregation, JSONL store, `http.response` capture hook, `/carbon` command, `carbon_report` tool, TUI sidebar, PR summary (`carbon_pr` tool, `/carbon-pr`), and a Claude Carbon methodology estimate fallback for supported Claude model families. Calls are tagged `reported`, `estimated` or `missing`; estimates store methodology and carbon-intensity provenance. Other model families remain unmetered until supported factors are added.
 
 ## Verified OpenCode facts (v2.5.1, 2026-12-11)
 
@@ -84,7 +84,7 @@ API key: single file `~/.config/greenpt` (never print or commit it). Base URL `h
 ## Design decisions
 
 ### Reported over estimated
-GreenPT returns energy and emissions per request. Store them as received. Never fall back to a token-based estimate silently. If a call has no impact data, store it with `source: "missing"` and count it separately, so totals are never mixed with modelled values. An optional estimate fallback can come later, tagged `source: "estimated"`.
+Provider-reported impact takes precedence and is stored as received. When there is no usable provider impact, estimate only supported model families using a named methodology; tag those records `source: "estimated"` and store the methodology version, model family and carbon-intensity assumption. Calls without a supported estimate remain `source: "missing"`. Reports include estimates in totals but identify them separately from reported calls.
 
 ### Split capture from use
 Keep two layers, in separate modules:
@@ -134,7 +134,7 @@ alder/
   src/
     capture/             # hook / fetch interception -> normalized record
     store/               # sqlite schema, migrations, queries
-    core/                # normalizeImpact, aggregation, formatting (pure, unit-tested)
+    core/                # impact normalization, estimation, aggregation and formatting (pure, unit-tested)
     server.ts            # server plugin entry: wires capture, tools, /carbon
     tui.tsx              # TUI plugin entry: sidebar/footer display
     report/              # /carbon report, period totals
@@ -193,7 +193,7 @@ For the PR summary, claude-carbon's `skills/carbon-pr/SKILL.md` and `scripts/gen
 4c. Done: `/carbon`, palette report and tool verified live. README written.
 5. Done: TUI sidebar.
 6. PR summary command with sticky comment.
-7. Optional: estimate fallback, card/badge, GUI.
+7. Done: Claude Carbon estimate fallback for supported Claude families; card/badge remain optional.
 
 ## Conventions
 

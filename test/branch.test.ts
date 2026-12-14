@@ -106,6 +106,20 @@ describe("formatFootprintMarkdown", () => {
     assert.ok(md.includes("`abc1234`"))
   })
 
+  it("marks estimate-based calls in the PR report", () => {
+    const estimate: CallRecord = {
+      ...mockCalls[0],
+      requestId: "estimated-call",
+      source: "estimated",
+      methodologyId: "claude-carbon",
+      methodologyVersion: "1",
+      modelFamily: "sonnet",
+    }
+    const fp = branchFootprint([...mockCalls, estimate], "feature/test", "alder")
+    assert.equal(fp.estimatedCalls, 1)
+    assert.ok(formatFootprintMarkdown(fp).includes("1 call uses estimates from the Claude Carbon methodology"))
+  })
+
   it("formats large CO2 in kg", () => {
     const largeFp: any = { ...branchFootprint(mockCalls, "feature/test", "alder"), co2g: 1500 }
     const md = formatFootprintMarkdown(largeFp)
@@ -152,7 +166,7 @@ describe("formatFootprintMarkdown", () => {
     assert.ok(md.includes("| llmao | n/a | 500 | 1 |"))
     assert.ok(md.includes("| gemma4-26b | llmao | n/a | 500 |"))
     assert.ok(md.includes("| greenpt | 2.00 g | 3,300 | 2 |"))
-    assert.ok(md.includes("1 of 3 calls came from providers that report no carbon data"))
+    assert.ok(md.includes("1 call is unmetered because no provider impact or supported estimate was available"))
   })
 
   it("keeps the same model name under two providers apart", () => {

@@ -1,6 +1,6 @@
 # PR Summary Design
 
-Posts the GreenPT-measured carbon footprint of the current git branch as a sticky GitHub PR comment.
+Posts the current branch's provider-reported and methodology-estimated carbon footprint as a sticky GitHub PR comment. Estimated calls are identified in the comment; unmetered calls are excluded from the totals.
 
 ## Repository
 
@@ -93,7 +93,7 @@ The report deliberately omits the project path (it can reveal client or director
 | qwen3.5-397b-a17b | greenpt | 12.34 g | 46,912 |
 
 ---
-*Measured by [ALDER](https://github.com/DigitalPebble/alder) using provider-reported data*
+*Recorded by [ALDER](https://github.com/DigitalPebble/alder) using provider-reported data and documented estimates*
 ```
 
 ## Implementation

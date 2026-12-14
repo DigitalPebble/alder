@@ -3,7 +3,7 @@ import type { CallRecord } from "./impact.ts"
 
 export interface BranchFootprint {
   branch: string
-  /** Reported calls only. Calls with no impact data are counted in `missingCalls`. */
+  /** Includes reported and estimated calls; calls with no usable data are counted in `missingCalls`. */
   co2g: number
   energyWh: number
   inputTokens: number
@@ -11,6 +11,9 @@ export interface BranchFootprint {
   sessionCount: number
   callCount: number
   missingCalls: number
+  estimatedCalls: number
+  estimatedEnergyWh: number
+  estimatedCo2g: number
   providers: Record<string, Totals>
   models: Record<string, Totals & { provider: string; model: string }>
 }
@@ -42,6 +45,9 @@ export function branchFootprint(calls: CallRecord[], branch: string, project: st
     sessionCount: new Set(branchCalls.map((c) => c.sessionID)).size,
     callCount: total.calls,
     missingCalls: branchCalls.filter(isMissing).length,
+    estimatedCalls: total.estimatedCalls,
+    estimatedEnergyWh: total.estimatedEnergyWh,
+    estimatedCo2g: total.estimatedCo2g,
     providers,
     models,
   }
@@ -73,10 +79,14 @@ export function formatFootprintMarkdown(fp: BranchFootprint, commitHash?: string
     `| API Calls | ${fp.callCount} |`,
   ]
 
+  if (fp.estimatedCalls > 0) {
+    lines.push(``, `> ${fp.estimatedCalls} ${fp.estimatedCalls === 1 ? "call uses" : "calls use"} estimates from the Claude Carbon methodology (${formatCo2(fp.estimatedCo2g)} CO₂e, ${fp.estimatedEnergyWh.toFixed(4)} Wh); estimated values are not provider-reported.`)
+  }
+
   if (fp.missingCalls > 0) {
     lines.push(
       ``,
-      `> ⚠️ ${fp.missingCalls} of ${fp.callCount} calls came from providers that report no carbon data. The CO₂e and energy figures cover the other ${fp.callCount - fp.missingCalls} calls only; the real footprint is higher.`,
+      `> ⚠️ ${fp.missingCalls} ${fp.missingCalls === 1 ? "call is" : "calls are"} unmetered because no provider impact or supported estimate was available. They are excluded from the CO₂e and energy totals.`,
     )
   }
 
@@ -96,7 +106,7 @@ export function formatFootprintMarkdown(fp: BranchFootprint, commitHash?: string
     }
   }
 
-  lines.push(``, `---`, `*Measured by [ALDER](https://github.com/DigitalPebble/alder) using provider-reported data*`)
+  lines.push(``, `---`, `*Recorded by [ALDER](https://github.com/DigitalPebble/alder) using provider-reported data and documented estimates*`)
 
   return lines.join("\n")
 }

@@ -57,13 +57,13 @@ export default Plugin.define({
       Command,
       (): Command => ({
         id: "carbon",
-        title: "GreenPT carbon: this session",
+        title: "Alder carbon: this session",
         group: "Carbon",
         slash: { name: "carbon", arguments: true },
         run: (input) => {
           const arg = (input ?? "").trim()
           const id = ctx.sessions.current()?.id
-          return call("GreenPT carbon", () =>
+          return call("Alder carbon", () =>
             ctx.client.rpc(Alder).report(
               PERIODS.includes(arg) ? { period: arg as any } : id ? { sessionIDs: [id] } : { period: "day" },
               { location: location() },
@@ -77,11 +77,11 @@ export default Plugin.define({
       Command,
       (): Command => ({
         id: "report",
-        title: "GreenPT carbon report",
+        title: "Alder carbon report",
         group: "Carbon",
         run: async () => {
           const period = await ctx.dialogs.select({
-            title: "GreenPT carbon report",
+            title: "Alder carbon report",
             options: [
               { title: "Per day", value: "day" },
               { title: "Per week", value: "week" },
@@ -90,7 +90,7 @@ export default Plugin.define({
             ],
           })
           if (!period) return
-          return call("GreenPT carbon report", () =>
+          return call("Alder carbon report", () =>
             ctx.client.rpc(Alder).report({ period: period as any }, { location: location() }),
           )
         },
@@ -101,7 +101,7 @@ export default Plugin.define({
       Command,
       (): Command => ({
         id: "carbon-pr",
-        title: "GreenPT carbon: post PR footprint",
+        title: "Alder carbon: post PR footprint",
         group: "Carbon",
         slash: { name: "carbon-pr", arguments: true },
         run: (input) => {
@@ -122,7 +122,7 @@ export default Plugin.define({
         return {
           icon: "status",
           label: summary.session,
-          title: "GreenPT footprint",
+          title: "Alder footprint",
           rows: [
             { id: "today", label: "Today", detail: summary.today },
             { id: "month", label: "Month", detail: summary.month },
