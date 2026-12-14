@@ -112,3 +112,9 @@ Tests use real GreenPT responses saved in `test/fixtures/`. `docs/pr-summary.md`
 3. Delete the code: `rm -rf ~/tools/alder` (or wherever you cloned it).
 4. Optional: delete the recorded data with `rm -rf ~/.local/share/alder` (or `$XDG_DATA_HOME/alder`, or the directory in `ALDER_DIR`). Keep it if you may reinstall and want your history.
 5. Optional: if you added GreenPT only for this plugin, remove it from your providers.
+
+## Why "alder"
+
+Alders (*Alnus*, the common alder being *Alnus glutinosa*) are a colonising species at the vanguard of reforestation.
+Their roots host *Frankia* bacteria that fix nitrogen from the air, so they take hold on poor, wet or disturbed ground where other trees struggle. Their nitrogen-rich leaf litter enriches the soil, making way for the forest that follows.
+
