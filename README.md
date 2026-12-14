@@ -1,3 +1,5 @@
+<img src="resources/brand/alder-icon.svg" width="96" alt="alder">
+
 # ALDER
 
 **A**ccounting for **L**LM **D**erived **E**nergy and **R**eports. An OpenCode plugin that records provider-reported energy and CO2e where available, and estimates them for supported Claude model families when the provider does not report impact.
