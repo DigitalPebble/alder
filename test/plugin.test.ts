@@ -48,3 +48,35 @@ test("http.response hook records a response without impact as missing", async ()
   assert.equal(row.inputTokens, 7)
   assert.equal(row.co2g, 0)
 })
+
+test("http.response hook estimates supported models with configured intensity", async () => {
+  process.env.ALDER_DIR = mkdtempSync(join(tmpdir(), "co2-"))
+  const hooks: Record<string, (e: any) => void> = {}
+  const ctx = {
+    options: { carbonIntensity: { gco2ePerKwh: 400, location: "test grid" } },
+    location: { directory: "/p", project: { canonical: "/p" } },
+    session: { hook: async (n: string, cb: any) => ((hooks[n] = cb), { dispose: async () => {} }), synthetic: async () => {} },
+    tool: { transform: async () => ({ dispose: async () => {} }) },
+    rpc: { register: async () => ({ dispose: async () => {}, events: { emit: async () => {} } }) },
+  }
+  const mod = (await import("../src/index.ts").catch((e) => e)) as any
+  if (mod instanceof Error) return console.log("skip: @opencode/plugin not installed locally")
+  await mod.default.setup(ctx)
+  const body = JSON.stringify({
+    type: "message",
+    id: "msg-estimate-1",
+    model: "claude-sonnet-5-5",
+    usage: { input_tokens: 1000, cache_read_input_tokens: 500, output_tokens: 100 },
+  })
+  hooks["http.response"]({ sessionID: "ses_3", kind: "primary", model: { providerID: "anthropic", id: "sonnet" }, response: new Response(body) })
+  await new Promise((r) => setTimeout(r, 50))
+  const row = JSON.parse(readFileSync(join(process.env.ALDER_DIR!, "calls.jsonl"), "utf8").trim())
+  assert.equal(row.source, "estimated")
+  assert.equal(row.model, "claude-sonnet-5-5")
+  assert.equal(row.cacheReadTokens, 500)
+  assert.equal(row.methodologyId, "claude-carbon")
+  assert.equal(row.carbonIntensityGPerKwh, 400)
+  assert.equal(row.carbonIntensityLocation, "test grid")
+  assert.ok(row.energyWh > 0)
+  assert.ok(row.co2g > 0)
+})

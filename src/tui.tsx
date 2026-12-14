@@ -24,7 +24,7 @@ export default Plugin.define({
       }
       return (
         <box flexDirection="column">
-          <text fg={context.theme.text.base}>GreenPT footprint</text>
+          <text fg={context.theme.text.base}>Alder footprint</text>
           <text fg={context.theme.text.base}>{`  Session  ${summary().session}`}</text>
           <text fg={context.theme.text.base}>{`  Today    ${summary().today}`}</text>
           <text fg={context.theme.text.base}>{`  Month    ${summary().month}`}</text>
@@ -43,7 +43,7 @@ export default Plugin.define({
       commands: [
         {
           id: "alder.carbon",
-          title: "GreenPT carbon: this session",
+          title: "Alder carbon: this session",
           group: "Carbon",
           palette: true,
           slash: { name: "carbon", arguments: true },
@@ -58,17 +58,17 @@ export default Plugin.define({
               const family = id ? (context.data.session.family(id) ?? [id]) : []
               message = id ? sessionReport(calls, family) : periodReport(calls, "day")
             }
-            await context.ui.dialog.alert({ title: "GreenPT carbon", message })
+            await context.ui.dialog.alert({ title: "Alder carbon", message })
           },
         },
         {
           id: "alder.report",
-          title: "GreenPT carbon report",
+          title: "Alder carbon report",
           group: "Carbon",
           palette: true,
           run: async () => {
             const period = await context.ui.dialog.select({
-              title: "GreenPT carbon report",
+              title: "Alder carbon report",
               options: [
                 { title: "Per day", value: "day" },
                 { title: "Per week", value: "week" },
@@ -77,12 +77,12 @@ export default Plugin.define({
               ],
             })
             if (!period) return
-            await context.ui.dialog.alert({ title: "GreenPT carbon report", message: periodReport(readCallsCached(), period) })
+            await context.ui.dialog.alert({ title: "Alder carbon report", message: periodReport(readCallsCached(), period) })
           },
         },
         {
           id: "alder.carbon-pr",
-          title: "GreenPT carbon: post PR footprint",
+          title: "Alder carbon: post PR footprint",
           group: "Carbon",
           palette: true,
           slash: { name: "carbon-pr", arguments: true },

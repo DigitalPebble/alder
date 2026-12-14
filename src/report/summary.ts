@@ -11,7 +11,9 @@ export type SidebarSummary = {
 
 const fmt = (calls: CallRecord[]) => {
   const t = sum(calls)
-  return `${formatCo2(t.co2g)} · ${formatEnergy(t.energyWh)}` + (t.missingCalls ? ` (+${t.missingCalls} unmetered)` : "")
+  return `${formatCo2(t.co2g)} · ${formatEnergy(t.energyWh)}` +
+    (t.estimatedCalls ? ` (+${t.estimatedCalls} estimated)` : "") +
+    (t.missingCalls ? ` (+${t.missingCalls} unmetered)` : "")
 }
 
 /** sessionIDs is the session plus its sub-agent sessions. */

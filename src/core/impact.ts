@@ -10,14 +10,22 @@ export type CallRecord = {
   kind?: string
   gitBranch?: string
   /** Absent on records written before this field existed: treat as "reported". */
-  source?: "reported" | "missing"
+  source?: "reported" | "estimated" | "missing"
   inputTokens: number
+  /** Cached input tokens are included in inputTokens. */
+  cacheReadTokens?: number
+  cacheWriteTokens?: number
   outputTokens: number
   reasoningTokens: number
   energyWh: number
   co2g: number
   inferenceMs: number
   impactVersion: string
+  methodologyId?: string
+  methodologyVersion?: string
+  modelFamily?: string
+  carbonIntensityGPerKwh?: number
+  carbonIntensityLocation?: string
 }
 
 type Quantity = { total: number; unit: string }
@@ -78,7 +86,7 @@ export function parseSse(text: string): unknown[] {
   return out
 }
 
-type Extracted = Pick<CallRecord, "requestId" | "model" | "inputTokens" | "outputTokens" | "reasoningTokens" | "energyWh" | "co2g" | "inferenceMs" | "impactVersion">
+type Extracted = Pick<CallRecord, "requestId" | "model" | "inputTokens" | "cacheReadTokens" | "cacheWriteTokens" | "outputTokens" | "reasoningTokens" | "energyWh" | "co2g" | "inferenceMs" | "impactVersion">
 
 function payloadsOf(body: string): unknown[] {
   const trimmed = body.trimStart()
@@ -90,7 +98,21 @@ function payloadsOf(body: string): unknown[] {
   return parseSse(body)
 }
 
+/** Do not substitute an estimate when a provider supplied impact data we cannot normalize. */
+export function hasProviderImpact(body: string): boolean {
+  return payloadsOf(body).some((payload) => {
+    if (!payload || typeof payload !== "object") return false
+    const p = payload as Record<string, any>
+    return p.impact != null || p.response?.impact != null
+  })
+}
+
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0)
+
+function cachedTokens(usage: Record<string, any>): number {
+  const details = usage.prompt_tokens_details ?? usage.input_tokens_details ?? {}
+  return num(details.cached_tokens ?? details.cache_read_input_tokens ?? usage.cache_read_input_tokens)
+}
 
 /** Some providers return a very long opaque id: keep the store readable and the key stable. */
 function shortId(id: string): string {
@@ -100,13 +122,14 @@ function shortId(id: string): string {
 /**
  * For a model response that carries no usable impact: tokens only, zero energy and CO2e.
  * Understands OpenAI chat completions, OpenAI Responses and Anthropic Messages, as JSON or SSE.
- * Input tokens include cached input (Anthropic reports it separately). Returns undefined when the
- * body is not a model response (no id, or no usage).
+ * Input tokens include cached input. Returns undefined when the body is not a model response.
  */
 export function extractMissing(body: string): Extracted | undefined {
   let id = ""
   let model: string | undefined
   let input = 0
+  let cacheRead = 0
+  let cacheWrite = 0
   let output = 0
   let reasoning = 0
   let found = false
@@ -122,6 +145,8 @@ export function extractMissing(body: string): Extracted | undefined {
       id = String(message.id)
       model = typeof message.model === "string" ? message.model : model
       input = anthropicInput(message.usage)
+      cacheRead = num(message.usage.cache_read_input_tokens)
+      cacheWrite = num(message.usage.cache_creation_input_tokens)
       output = num(message.usage.output_tokens)
       found = true
       continue
@@ -130,6 +155,8 @@ export function extractMissing(body: string): Extracted | undefined {
     if (p.type === "message_delta" && p.usage && typeof p.usage === "object") {
       if (typeof p.usage.output_tokens === "number") output = p.usage.output_tokens
       if (p.usage.input_tokens != null) input = anthropicInput(p.usage)
+      if (p.usage.cache_read_input_tokens != null) cacheRead = num(p.usage.cache_read_input_tokens)
+      if (p.usage.cache_creation_input_tokens != null) cacheWrite = num(p.usage.cache_creation_input_tokens)
       continue
     }
 
@@ -138,6 +165,7 @@ export function extractMissing(body: string): Extracted | undefined {
       id = String(r.id)
       model = typeof r.model === "string" ? r.model : model
       input = num(r.usage.input_tokens)
+      cacheRead = cachedTokens(r.usage)
       output = num(r.usage.output_tokens)
       reasoning = num(r.usage.output_tokens_details?.reasoning_tokens)
       found = true
@@ -148,6 +176,7 @@ export function extractMissing(body: string): Extracted | undefined {
       id = String(p.id)
       model = typeof p.model === "string" ? p.model : model
       input = num(p.usage.prompt_tokens ?? p.usage.input_tokens)
+      cacheRead = cachedTokens(p.usage)
       output = num(p.usage.completion_tokens ?? p.usage.output_tokens)
       reasoning = num(p.usage.completion_tokens_details?.reasoning_tokens)
       found = true
@@ -159,6 +188,8 @@ export function extractMissing(body: string): Extracted | undefined {
     requestId: shortId(id),
     model,
     inputTokens: input,
+    cacheReadTokens: cacheRead,
+    cacheWriteTokens: cacheWrite,
     outputTokens: output,
     reasoningTokens: reasoning,
     energyWh: 0,
@@ -181,9 +212,15 @@ export function extractRecord(body: string): Extracted | undefined {
     return {
       requestId: String(p.id ?? ""),
       model: typeof p.model === "string" ? p.model : undefined,
-      inputTokens: Number(usage.prompt_tokens ?? 0),
-      outputTokens: Number(usage.completion_tokens ?? 0),
-      reasoningTokens: Number(usage.completion_tokens_details?.reasoning_tokens ?? 0),
+      inputTokens: usage.prompt_tokens != null
+        ? num(usage.prompt_tokens)
+        : num(usage.input_tokens) + (usage.cache_read_input_tokens != null || usage.cache_creation_input_tokens != null
+          ? num(usage.cache_read_input_tokens) + num(usage.cache_creation_input_tokens)
+          : 0),
+      cacheReadTokens: cachedTokens(usage),
+      cacheWriteTokens: num(usage.cache_creation_input_tokens),
+      outputTokens: num(usage.completion_tokens ?? usage.output_tokens),
+      reasoningTokens: num(usage.completion_tokens_details?.reasoning_tokens ?? usage.output_tokens_details?.reasoning_tokens),
       energyWh: impact.energyWh,
       co2g: impact.co2g,
       inferenceMs: impact.inferenceMs,

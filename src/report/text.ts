@@ -3,7 +3,8 @@ import type { CallRecord } from "../core/impact.ts"
 
 const line = (label: string, t: Totals) =>
   `${label}: ${formatCo2(t.co2g)} CO2e, ${formatEnergy(t.energyWh)}, ${t.calls} calls, ${t.inputTokens + t.outputTokens} tokens` +
-  (t.missingCalls ? ` (${t.missingCalls} without impact data, not counted in CO2e)` : "")
+  (t.estimatedCalls ? ` (${t.estimatedCalls} estimated: ${formatCo2(t.estimatedCo2g)} CO2e)` : "") +
+  (t.missingCalls ? ` (${t.missingCalls} unmetered, not counted in CO2e)` : "")
 
 export function sessionReport(calls: CallRecord[], sessionID: string | string[]): string {
   const ids = new Set(Array.isArray(sessionID) ? sessionID : [sessionID])

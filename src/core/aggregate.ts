@@ -6,13 +6,17 @@ export type Totals = {
   outputTokens: number
   energyWh: number
   co2g: number
-  /** Calls (included in `calls`) whose provider returned no impact data. Their CO2e and energy are not in the totals. */
+  /** Calls whose provider returned no impact and for which no estimate was available. */
   missingCalls: number
+  estimatedCalls: number
+  estimatedEnergyWh: number
+  estimatedCo2g: number
 }
 
-export const emptyTotals = (): Totals => ({ calls: 0, inputTokens: 0, outputTokens: 0, energyWh: 0, co2g: 0, missingCalls: 0 })
+export const emptyTotals = (): Totals => ({ calls: 0, inputTokens: 0, outputTokens: 0, energyWh: 0, co2g: 0, missingCalls: 0, estimatedCalls: 0, estimatedEnergyWh: 0, estimatedCo2g: 0 })
 
 export const isMissing = (call: CallRecord): boolean => call.source === "missing"
+export const isEstimated = (call: CallRecord): boolean => call.source === "estimated"
 
 export function add(totals: Totals, call: CallRecord): Totals {
   totals.calls += 1
@@ -21,6 +25,11 @@ export function add(totals: Totals, call: CallRecord): Totals {
   if (isMissing(call)) {
     totals.missingCalls += 1
     return totals
+  }
+  if (isEstimated(call)) {
+    totals.estimatedCalls += 1
+    totals.estimatedEnergyWh += call.energyWh
+    totals.estimatedCo2g += call.co2g
   }
   totals.energyWh += call.energyWh
   totals.co2g += call.co2g
