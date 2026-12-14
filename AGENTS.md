@@ -194,7 +194,7 @@ For the PR summary, claude-carbon's `skills/carbon-pr/SKILL.md` and `scripts/gen
 5. Done: TUI sidebar.
 6. PR summary command with sticky comment.
 7. Done: Claude Carbon estimate fallback for supported Claude families; card/badge remain optional.
-8. Done (unit tested, not yet run against the live API): SOMA estimate (issue #6). `src/core/soma.ts` (pure), `src/soma/client.ts` (fetch, 24 h cache in `soma-factors.json`, retries), `src/capture/estimate.ts` (SOMA first, Claude Carbon fallback). Uses `facility_wh` (SOMA's PUE 1.2) and the configured intensity; embodied emissions go to `embodiedCo2g`, outside `co2g`. Reports must say "Carbon data powered by SOMA" (licence).
+8. Done, verified against the live API on 2026-12-14 (key in `~/.config/soma/key`, never print it): SOMA estimate (issue #6). `src/core/soma.ts` (pure), `src/soma/client.ts` (fetch, 24 h cache in `soma-factors.json`, retries), `src/capture/estimate.ts` (SOMA first, Claude Carbon fallback). Uses `facility_wh` (SOMA's PUE 1.2) and the configured intensity; embodied emissions go to `embodiedCo2g`, outside `co2g`. Reports must say "Carbon data powered by SOMA" (licence). Live: dated and prefixed Claude ids (`claude-sonnet-4-5-20250929`, `anthropic/claude-sonnet-4-5`), `gpt-5`, `gemma-4-31b` are recognised; `gemma4` and unknown ids come back `class_assumed: true`.
 
 ## Conventions
 
