@@ -1,11 +1,13 @@
 import { Plugin } from "@opencode/plugin"
-import { carbonIntensityFromOptions, estimateImpact } from "./core/estimate.ts"
+import { estimateCall } from "./capture/estimate.ts"
+import { carbonIntensityFromOptions } from "./core/estimate.ts"
 import { extractMissing, extractRecord, hasProviderImpact } from "./core/impact.ts"
 import { getCurrentBranch } from "./pr/gh.ts"
 import { postBranchReport } from "./pr/report.ts"
 import { Alder } from "./rpc.ts"
 import { sidebarSummary } from "./report/summary.ts"
 import { periodReport, sessionReport } from "./report/text.ts"
+import { SomaClient, somaOptionsFrom } from "./soma/client.ts"
 import { appendCall, readCalls } from "./store/calls.ts"
 
 const PERIODS = ["day", "week", "month", "year"]
@@ -14,6 +16,8 @@ export default Plugin.define({
   id: "alder",
   async setup(ctx) {
     const carbonIntensity = carbonIntensityFromOptions(ctx.options)
+    const somaOptions = somaOptionsFrom(ctx.options)
+    const soma = somaOptions ? new SomaClient(somaOptions) : undefined
     const rpc = await ctx.rpc.register(Alder, {
       summary: async (input: any) => sidebarSummary(readCalls(), input.sessionIDs ?? []),
       carbonPr: async (input: any) => {
@@ -40,7 +44,7 @@ export default Plugin.define({
           const copy = response.clone()
           void copy
             .text()
-            .then((body) => {
+            .then(async (body) => {
               const reported = extractRecord(body)
               const record = reported ?? extractMissing(body)
               if (!record || !record.requestId) return
@@ -49,7 +53,7 @@ export default Plugin.define({
               const model = record.model ?? event.model?.id
               const estimate = reported || hasProviderImpact(body)
                 ? undefined
-                : estimateImpact(record, { providerID, model, carbonIntensity })
+                : await estimateCall(record, { providerID, model, carbonIntensity, soma })
               appendCall({
                 ...record,
                 ...estimate,

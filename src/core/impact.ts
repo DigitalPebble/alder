@@ -19,9 +19,12 @@ export type CallRecord = {
   reasoningTokens: number
   energyWh: number
   co2g: number
+  /** Embodied hardware emissions, when the method gives them. Not included in co2g. */
+  embodiedCo2g?: number
   inferenceMs: number
   impactVersion: string
   methodologyId?: string
+  /** For SOMA, the factor_version of the factors used. */
   methodologyVersion?: string
   modelFamily?: string
   carbonIntensityGPerKwh?: number

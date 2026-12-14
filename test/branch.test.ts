@@ -117,7 +117,7 @@ describe("formatFootprintMarkdown", () => {
     }
     const fp = branchFootprint([...mockCalls, estimate], "feature/test", "alder")
     assert.equal(fp.estimatedCalls, 1)
-    assert.ok(formatFootprintMarkdown(fp).includes("1 call uses estimates from the Claude Carbon methodology"))
+    assert.ok(formatFootprintMarkdown(fp).includes("1 call uses estimates from Claude Carbon 1"))
   })
 
   it("formats large CO2 in kg", () => {

@@ -31,8 +31,8 @@ type EstimateInput = {
   carbonIntensity: CarbonIntensity
 }
 
-type EstimateValues = Pick<CallRecord, "energyWh" | "co2g"> & {
-  modelFamily: ModelFamily
+type EstimateValues = Pick<CallRecord, "energyWh" | "co2g" | "embodiedCo2g"> & {
+  modelFamily?: string
   carbonIntensityGPerKwh: number
   carbonIntensityLocation: string
 }

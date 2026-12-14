@@ -4,7 +4,7 @@ ALDER (Accounting for LLM Derived Energy and Reports) is an OpenCode plugin that
 
 ## Status
 
-Capture works end to end (verified live on OpenCode 2.5.1 with GreenPT `gemma4`). Built: impact parsing, aggregation, JSONL store, `http.response` capture hook, `/carbon` command, `carbon_report` tool, TUI sidebar, PR summary (`carbon_pr` tool, `/carbon-pr`), and a Claude Carbon methodology estimate fallback for supported Claude model families. Calls are tagged `reported`, `estimated` or `missing`; estimates store methodology and carbon-intensity provenance. Other model families remain unmetered until supported factors are added.
+Capture works end to end (verified live on OpenCode 2.5.1 with GreenPT `gemma4`). Built: impact parsing, aggregation, JSONL store, `http.response` capture hook, `/carbon` command, `carbon_report` tool, TUI sidebar, PR summary (`carbon_pr` tool, `/carbon-pr`), and estimates for calls without reported impact: SOMA API factors first when a key is set (`SOMA_TOKEN` or `options.soma.token`), then Claude Carbon for supported Claude families. Calls are tagged `reported`, `estimated` or `missing`; estimates store methodology and carbon-intensity provenance. SOMA's `factor_version` is stored as `methodologyVersion`.
 
 ## Verified OpenCode facts (v2.5.1, 2026-12-11)
 
@@ -194,6 +194,7 @@ For the PR summary, claude-carbon's `skills/carbon-pr/SKILL.md` and `scripts/gen
 5. Done: TUI sidebar.
 6. PR summary command with sticky comment.
 7. Done: Claude Carbon estimate fallback for supported Claude families; card/badge remain optional.
+8. Done (unit tested, not yet run against the live API): SOMA estimate (issue #6). `src/core/soma.ts` (pure), `src/soma/client.ts` (fetch, 24 h cache in `soma-factors.json`, retries), `src/capture/estimate.ts` (SOMA first, Claude Carbon fallback). Uses `facility_wh` (SOMA's PUE 1.2) and the configured intensity; embodied emissions go to `embodiedCo2g`, outside `co2g`. Reports must say "Carbon data powered by SOMA" (licence).
 
 ## Conventions
 
