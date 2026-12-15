@@ -1,4 +1,4 @@
-<img src="resources/brand/alder-icon.svg" width="96" alt="alder">
+<img src="resources/brand/alder-social.svg" alt="alder">
 
 # ALDER
 
