@@ -157,7 +157,7 @@ test("estimates are included in totals and identified separately from reported c
   assert.deepEqual(sum([
     { ...base, requestId: "a", energyWh: 1, co2g: 2 },
     { ...base, requestId: "b", energyWh: 3, co2g: 4, source: "estimated" as const },
-  ]), { calls: 2, inputTokens: 2, outputTokens: 2, energyWh: 4, co2g: 6, missingCalls: 0, estimatedCalls: 1, estimatedEnergyWh: 3, estimatedCo2g: 4 })
+  ]), { calls: 2, inputTokens: 2, outputTokens: 2, energyWh: 4, co2g: 6, missingCalls: 0, estimatedCalls: 1, estimatedEnergyWh: 3, estimatedCo2g: 4, embodiedCo2g: 0 })
 })
 
 test("missing calls are counted but add no CO2e or energy", () => {
@@ -166,7 +166,7 @@ test("missing calls are counted but add no CO2e or energy", () => {
     { ...base, requestId: "a", energyWh: 1, co2g: 2 },
     { ...base, requestId: "b", energyWh: 0, co2g: 0, source: "missing" as const },
   ])
-  assert.deepEqual(t, { calls: 2, inputTokens: 2, outputTokens: 2, energyWh: 1, co2g: 2, missingCalls: 1, estimatedCalls: 0, estimatedEnergyWh: 0, estimatedCo2g: 0 })
+  assert.deepEqual(t, { calls: 2, inputTokens: 2, outputTokens: 2, energyWh: 1, co2g: 2, missingCalls: 1, estimatedCalls: 0, estimatedEnergyWh: 0, estimatedCo2g: 0, embodiedCo2g: 0 })
 })
 
 test("aggregation and buckets", () => {
@@ -177,7 +177,7 @@ test("aggregation and buckets", () => {
     { ...base, requestId: "a", ts: t1, energyWh: 1, co2g: 2 },
     { ...base, requestId: "b", ts: t2, energyWh: 3, co2g: 4 },
   ]
-  assert.deepEqual(sum(calls), { calls: 2, inputTokens: 2, outputTokens: 4, energyWh: 4, co2g: 6, missingCalls: 0, estimatedCalls: 0, estimatedEnergyWh: 0, estimatedCo2g: 0 })
+  assert.deepEqual(sum(calls), { calls: 2, inputTokens: 2, outputTokens: 4, energyWh: 4, co2g: 6, missingCalls: 0, estimatedCalls: 0, estimatedEnergyWh: 0, estimatedCo2g: 0, embodiedCo2g: 0 })
   assert.equal(bucket(t1, "week"), "2026-W50")
   assert.equal(bucket(Date.UTC(2027, 0, 1), "week"), "2026-W53")
   assert.deepEqual([...byPeriod(calls, "day").keys()], ["2026-12-11", "2026-12-12"])

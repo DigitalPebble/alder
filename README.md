@@ -2,15 +2,15 @@
 
 # ALDER
 
-**A**ccounting for **L**LM **D**erived **E**nergy and **R**eports. An OpenCode plugin that records provider-reported energy and CO2e where available, and estimates them for supported Claude model families when the provider does not report impact.
+**A**ccounting for **L**LM **D**erived **E**nergy and **R**eports. An OpenCode plugin that records provider-reported energy and CO2e where available, and estimates them when the provider does not report impact.
 
-Provider-reported impact is authoritative. For supported Claude models without impact data, ALDER estimates energy using the methodology and factors from [claude-carbon](https://github.com/gwittebolle/claude-carbon), then applies a configurable carbon intensity. Estimates are marked separately from reported figures. Calls with neither usable impact data nor a supported estimate are recorded as `source: "missing"` and add no CO2e or energy.
+Provider-reported impact is authoritative. For calls without impact data, ALDER estimates energy with the factors of the [SOMA API](https://app.somaai.earth/docs/ai-factors) when you have a SOMA key, and otherwise, for supported Claude models, with the methodology and factors from [claude-carbon](https://github.com/gwittebolle/claude-carbon). It then applies a configurable carbon intensity. Estimates are marked separately from reported figures. Calls with neither usable impact data nor a supported estimate are recorded as `source: "missing"` and add no CO2e or energy.
 
 Tested with OpenCode 2.5.1 (the V2 plugin API) and the `gemma4` model on GreenPT.
 
 ## What you get
 
-- **Capture and estimates.** Every model response is stored with energy (Wh), emissions (g CO2e), tokens, model, session, project, git branch and call kind (`primary`, `title`, ...). Provider-reported impact is tagged `source: "reported"`; supported Claude-family calls without it are estimated and tagged `source: "estimated"`; unsupported or incomplete calls are tagged `source: "missing"`.
+- **Capture and estimates.** Every model response is stored with energy (Wh), emissions (g CO2e), tokens, model, session, project, git branch and call kind (`primary`, `title`, ...). Provider-reported impact is tagged `source: "reported"`. Calls without it are estimated with SOMA or Claude Carbon and tagged `source: "estimated"`. Calls that neither method covers are tagged `source: "missing"`.
 - **Sidebar.** An "AI footprint" block in the session sidebar with session, today, month and all-time totals. The session total includes sub-agent sessions, and shows estimated and unmetered call counts.
 - **Desktop pill** (experimental). In OpenCode Desktop, a pill above the composer shows the session footprint. Click it for today, month and all-time totals. It updates after each model call. The desktop prompt also has `/carbon`, `/carbon-pr` and the palette entries "Alder carbon report" and "Alder carbon: post PR footprint", which open their output in a dialog.
 - **`/carbon`** in the TUI prompt. Opens a dialog with the current session's footprint. `/carbon day`, `/carbon week`, `/carbon month` and `/carbon year` show totals per period instead. It does not call the model.
@@ -49,6 +49,9 @@ Requirements: OpenCode 2.x, Bun 1.x (install and build), Node 22 (tests only), a
             "carbonIntensity": {
               "gco2ePerKwh": 287,
               "location": "AWS us-east-1"
+            },
+            "soma": {
+              "token": "sk_soma_..."
             }
           }
         }
@@ -57,6 +60,8 @@ Requirements: OpenCode 2.x, Bun 1.x (install and build), Node 22 (tests only), a
     ```
 
    `gco2ePerKwh` is the assumed grid carbon intensity for estimated inference. The default is 287 gCO2e/kWh, the baseline used by the methodology. Set it to the value for your assumed inference location. The value and location label are saved with each estimated call. Provider-reported emissions are not recalculated with this setting.
+
+   `soma.token` is a SOMA API key with the `ai_factors` scope. Leave `soma` out to use Claude Carbon only. The `SOMA_TOKEN` environment variable takes precedence over the option, so the key can stay out of the config file.
 
 4. Run `/connect` in OpenCode to add GreenPT as an OpenAI-compatible provider (base URL `https://api.greenpt.ai/v1`) with your API key, then pick a GreenPT model with `/models`.
 
@@ -82,13 +87,28 @@ GreenPT reports energy in watt-milliseconds and emissions in micrograms CO2e. Th
 
 ## Estimates
 
-The first estimate method uses Claude Carbon's input/output factors for Haiku, Sonnet, Opus and Fable/Mythos. Cached reads use its 0.08 cache-read factor. ALDER converts those CO2 factors back to energy using the methodology's 287 gCO2e/kWh baseline, then applies the configured carbon intensity. Each estimated call stores its method, family, intensity and location label. Changing the intensity affects new calls; existing records keep their original assumptions.
+ALDER tries SOMA first, when a key is set, then Claude Carbon.
 
-Only supported Claude families are estimated in this version. Other models remain unmetered unless their provider reports impact.
+### SOMA
+
+ALDER asks the [SOMA AI factors API](https://app.somaai.earth/docs/ai-factors) for the factors of the model, sending only the model name as OpenCode gives it (for example `claude-sonnet-4-5`). SOMA has separate factors per million tokens for uncached input, cached input and output. Cache writes are counted as input. ALDER uses:
+
+- `facility_wh` as the energy. It is SOMA's server energy multiplied by its PUE of 1.2. The configured carbon intensity then gives the operational CO2e, as for the other method. SOMA's own carbon figures are not used.
+- `kg_co2e.embodied`, the embodied emissions of the hardware, stored as `embodiedCo2g`. It is shown in reports but not added to the CO2e totals, so totals stay comparable with reported and Claude Carbon figures.
+
+Each call stores `methodologyId: "soma"`, the SOMA `factor_version` as `methodologyVersion` (for example `soma-ai-ef-2026.12-dataset-v3.8.2`) and SOMA's model class as `modelFamily`.
+
+SOMA returns the factors of a default class for a model it does not recognise (`class_assumed`). ALDER does not use them and falls back to Claude Carbon, as it does for non-text models and when the API cannot be reached. The factors of each model are cached for 24 hours in `soma-factors.json`, next to the data file, following the API's `Cache-Control`. On a 429 or a 5xx response ALDER waits as told by `Retry-After` and tries again, up to 5 times. After another error, such as a rejected key, it does not call SOMA again for 10 minutes. Reports that include SOMA estimates say "Carbon data powered by SOMA", as its licence requires.
+
+### Claude Carbon
+
+This method uses Claude Carbon's input/output factors for Haiku, Sonnet, Opus and Fable/Mythos. Cached reads use its 0.08 cache-read factor. ALDER converts those CO2 factors back to energy using the methodology's 287 gCO2e/kWh baseline, then applies the configured carbon intensity. Each estimated call stores its method, family, intensity and location label. Changing the intensity affects new calls; existing records keep their original assumptions.
+
+Without a SOMA key, only these Claude families are estimated. Other models remain unmetered unless their provider reports impact.
 
 ## Limits
 
-- Estimates currently cover Claude Haiku, Sonnet, Opus and Fable/Mythos family names, using factors from claude-carbon. Other models without provider-reported impact remain unmetered. These are methodology-based estimates, not measurements; their uncertainty is substantial.
+- With a SOMA key, estimates cover the models SOMA recognises by the name OpenCode sends. Without one, they cover Claude Haiku, Sonnet, Opus and Fable/Mythos family names, using factors from claude-carbon. Other models without provider-reported impact remain unmetered. These are methodology-based estimates, not measurements; their uncertainty is substantial.
 - Estimated energy uses the configured static grid carbon intensity. The default 287 gCO2e/kWh is the methodology baseline; inference location and actual electricity mix may differ.
 - Title generation is a separate model call and is counted in the totals (`kind: "title"` in the data file).
 - The TUI reads the data file directly, so the TUI and the OpenCode server must share a filesystem. A remote server is not supported yet.

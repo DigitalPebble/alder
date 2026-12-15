@@ -11,9 +11,11 @@ export type Totals = {
   estimatedCalls: number
   estimatedEnergyWh: number
   estimatedCo2g: number
+  /** Embodied hardware emissions given by some estimates (SOMA). Not included in co2g. */
+  embodiedCo2g: number
 }
 
-export const emptyTotals = (): Totals => ({ calls: 0, inputTokens: 0, outputTokens: 0, energyWh: 0, co2g: 0, missingCalls: 0, estimatedCalls: 0, estimatedEnergyWh: 0, estimatedCo2g: 0 })
+export const emptyTotals = (): Totals => ({ calls: 0, inputTokens: 0, outputTokens: 0, energyWh: 0, co2g: 0, missingCalls: 0, estimatedCalls: 0, estimatedEnergyWh: 0, estimatedCo2g: 0, embodiedCo2g: 0 })
 
 export const isMissing = (call: CallRecord): boolean => call.source === "missing"
 export const isEstimated = (call: CallRecord): boolean => call.source === "estimated"
@@ -30,6 +32,7 @@ export function add(totals: Totals, call: CallRecord): Totals {
     totals.estimatedCalls += 1
     totals.estimatedEnergyWh += call.energyWh
     totals.estimatedCo2g += call.co2g
+    totals.embodiedCo2g += call.embodiedCo2g ?? 0
   }
   totals.energyWh += call.energyWh
   totals.co2g += call.co2g
